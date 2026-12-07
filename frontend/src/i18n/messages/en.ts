@@ -1,10 +1,12 @@
 import { brandFullName } from "../../lib/brand";
+import { appEn } from "./app-en";
 
 /**
  * English UI text. This object defines the shape every other language must follow
  * (see `Messages`). Headings with an accent word are split into `before`/`accent`/`after`.
  */
 export const en = {
+  app: appEn,
   common: {
     skipToContent: "Skip to main content",
     disclaimer: "This report assists; final judgement belongs to a human reviewer.",

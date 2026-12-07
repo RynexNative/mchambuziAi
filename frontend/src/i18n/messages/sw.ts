@@ -1,8 +1,10 @@
 import { brandFullName } from "../../lib/brand";
+import { appSw } from "./app-sw";
 import type { Messages } from "./en";
 
 /** Kiswahili UI text. Draft wording: have a fluent speaker review it before release. */
 export const sw: Messages = {
+  app: appSw,
   common: {
     skipToContent: "Ruka hadi maudhui makuu",
     disclaimer: "Ripoti hii ni msaada tu; uamuzi wa mwisho ni wa mkaguzi binadamu.",

@@ -149,8 +149,7 @@ translated text and may show the raw message as secondary detail.
 - Header: product name, main navigation (Documents; Repository and Users for admins), language switch
   EN/SW, account menu (email, role, **Log out**). Log out only clears the token; there is no server call.
 - A persistent but quiet footer or link: "About coverage" (see §6.12).
-- [GAP] No `GET /auth/me` yet: the UI cannot show the current user's email/role except from the token.
-  The token holds the user id and role. Design a place for the email anyway.
+- `GET /auth/me` gives the name, email, role and institution for the account menu.
 
 ### 6.3 Documents list (home) [NOW]
 
@@ -231,9 +230,8 @@ For a failed document, offer **Upload again**. There is no retry endpoint, and n
 - Status `extracted`:
   - **Start analysis** button (`POST /documents/{id}/analyses`, no body). A 409 `Text is not available
     (status: …)` means it is not extracted yet.
-  - Analyses list for this document: [GAP] there is no "list analyses of a document" endpoint yet.
-    Design the list anyway (date, status, similarity %), because a document can be analysed several
-    times (for example after the repository grows).
+  - Analyses list for this document: `GET /documents/{id}/analyses`, newest first (date, status). A
+    document can be analysed several times (for example after the repository grows).
   - Tabs or links: **Text**, **Sections**, **Chunks** (mainly useful for checking extraction; could be an
     "Advanced" area).
 - Admin only: **Add to comparison repository** (see §6.10) with a confirmation dialog.
@@ -437,8 +435,8 @@ Create user: `POST /auth/register`, JSON.
   - 409 `A user with this email already exists`.
   - 422 password too short or invalid email.
   - 403 `Admins only` if a lecturer reaches the screen.
-- [GAP] User list, deactivate, reset password and change password do not exist yet. Design the list page
-  with these as "coming soon", or leave them out of the MVP visuals.
+- List, deactivate / reactivate, reset password and change role: `GET /users`, `PATCH /users/{id}`,
+  `POST /users/{id}/password` (ADR 0008). Platform admins pick the institution when creating a user.
 
 ### 6.12 About / coverage page (static)
 
@@ -542,22 +540,26 @@ drifts from the Python side.
 | 0–1 Setup, ingestion | Done | Upload, extraction, OCR, sections, chunks |
 | 2 Exact match | Done | Exact matches against the local repository; repository admin |
 | 3 Semantic + cross-lingual | Done | Paraphrase and EN↔SW translation matches |
-| 4 External sources + AI | Built, in testing | OpenAlex / Crossref / CORE matches with links; AI verdicts and explanations; coverage information |
-| **5 Report** | Next | Score, report viewer with highlights, exclude match/source, PDF export |
+| 4 External sources + AI | Done | OpenAlex / Crossref / CORE matches with links; AI verdicts and explanations; coverage information |
+| **5 Report** | Built (backend and app screens) | Score, report viewer with highlights, exclude match/source, PDF export; institutions, people, activity log and usage statistics (ADR 0008) |
 | 6 Evaluation + demo | After | Metrics, tuning, demo script (no new screens) |
 | Later | Not scheduled | Student pre-check, web search source, AI-text indicator (weak signal only), other institutions' repositories, MinIO storage |
 
 ## 12. Backend gaps the design exposes
 
-These are not built. The design can include them, but each needs an endpoint first:
+Closed since this brief was written (2026-12-07):
 
-1. `GET /auth/me`: current user's email, role and institution (for the header).
-2. `GET /documents/{id}/analyses`: list analyses of a document. Also needed to show the "latest analysis"
-   column in the documents list.
-3. Total counts for `GET /documents` and `GET /repository/documents` (they return plain lists today).
-4. Search / filter / sort on documents.
-5. Delete a document (lecturer's own; admin).
-6. Retry ingestion for a failed document.
-7. Repository indexing status: has the "by meaning" embedding finished?
-8. User management: list users, deactivate, reset/change password.
-9. Phase 5 endpoints: report, match exclusion, source exclusion, PDF export (already planned).
+- `GET /auth/me`, `POST /auth/password`.
+- `GET /documents/{id}/analyses` and `GET /documents?uploaded_by=`.
+- User management (list, create, deactivate, reset password, change role), the activity log, usage
+  statistics and institutions for platform admins (ADR 0008).
+- Phase 5 endpoints: report, match exclusion, source exclusion, PDF export (ADR 0007).
+
+Still open. The design can include them, but each needs an endpoint first:
+
+1. A "latest analysis" (status and similarity %) per row of the documents list.
+2. Total counts for `GET /documents` and `GET /repository/documents` (they return plain lists today).
+3. Search and sort on documents.
+4. Delete a document (lecturer's own; admin).
+5. Retry ingestion for a failed document.
+6. Repository indexing status: has the "by meaning" embedding finished?

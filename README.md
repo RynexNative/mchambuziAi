@@ -25,8 +25,24 @@ docker compose up --build
 
 Set `JWT_SECRET` in `.env` to a random value of 32+ characters first.
 
+There are two ways to start (ADR 0008):
+
+- **Several institutions.** Create a platform admin. In the web app they create each
+  institution together with its first admin:
+
+  ```bash
+  docker compose exec api python -m app.cli create-platform-admin --email ops@example.org
+  ```
+
+- **One institution.** Create its admin directly:
+
+  ```bash
+  docker compose exec api python -m app.cli create-admin --email admin@example.ac.tz --institution "Chuo Mfano"
+  ```
+
+Then:
+
 ```bash
-docker compose exec api python -m app.cli create-admin --email admin@example.ac.tz --institution "Chuo Mfano"
 TOKEN=$(curl -s localhost:8000/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"admin@example.ac.tz","password":"..."}' | jq -r .access_token)
 curl -s localhost:8000/documents -H "Authorization: Bearer $TOKEN" -F file=@paper.pdf
@@ -70,6 +86,40 @@ translation match a verdict and a short explanation (ADR 0006). Choose the provi
 If the LLM or a source is unavailable, analyses still complete: matches stay `unverified`, and
 `config_snapshot.external_result` / `verification_result` say what happened. OpenAlex needs a
 free `OPENALEX_API_KEY` for regular use; CORE gives full text only with `CORE_API_KEY`.
+
+### Full run on a GPU machine (Ollama, `gemma3:27b`)
+
+Needs Docker, the NVIDIA driver and `nvidia-container-toolkit` (`nvidia-smi` must work), and about
+20 GB of GPU memory for `gemma3:27b`.
+
+```bash
+cp .env.example .env    # set JWT_SECRET; keep LLM_PROVIDER=ollama, LLM_MODEL=gemma3:27b,
+                        # OLLAMA_BASE_URL=http://ollama:11434
+GPU="-f docker-compose.yml -f docker-compose.gpu.yml --profile ollama"
+docker compose $GPU up -d --build  # all services; ollama-pull downloads LLM_MODEL (~17 GB) once
+docker compose $GPU logs -f ollama-pull                  # wait until it exits
+docker compose exec ollama nvidia-smi                    # the GPU is visible to Ollama
+docker compose exec api python -m app.cli prepare-models # LaBSE, ahead of the first analysis
+docker compose exec api python -m app.cli create-platform-admin --email ops@example.org
+```
+
+Open the frontend (`FRONTEND_HOST_PORT`, default http://localhost:3000), log in as the platform
+admin, create an institution with its first admin, then as that admin add past theses under
+**Repository** and a lecturer under **People**. A lecturer uploads a document and starts an
+analysis. The report's "What was checked" panel shows whether the AI review ran.
+
+To compare local models on the verification task (ADR 0006), pull each one and run the
+experiment from `backend/` against the running Ollama (expose port 11434 or run it on the host):
+
+```bash
+docker compose exec ollama ollama pull qwen3:32b
+docker compose exec ollama ollama pull aya-expanse:32b
+cd backend && OLLAMA_BASE_URL=http://localhost:11434 PYTHONPATH=$PWD \
+  uv run python ../eval/experiments/llm_verification.py gemma3:27b qwen3:32b aya-expanse:32b
+```
+
+Results go to `eval/experiments/llm_verification.md`. Change `LLM_MODEL` in `.env` to the
+winner and restart `api` and `worker`.
 
 ## Local development
 

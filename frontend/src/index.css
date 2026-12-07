@@ -26,6 +26,23 @@
 
   --color-match-sw: #e2f6ee; /* Kiswahili side of a match preview */
   --color-match-sw-ink: #11684a;
+
+  /* App states. Never rely on colour alone: every state also has a label or icon. */
+  --color-success-50: #e7f6ef;
+  --color-success-700: #11684a;
+  --color-warning-50: #fdf3e1;
+  --color-warning-700: #8a5a00;
+  --color-danger-50: #fdecec;
+  --color-danger-600: #c93c3c;
+  --color-danger-700: #a52f2f;
+
+  /* Report highlights, one per match type (also told apart by underline style). */
+  --color-hl-exact: #fde2e2;
+  --color-hl-exact-line: #c93c3c;
+  --color-hl-paraphrase: #fff1cc;
+  --color-hl-paraphrase-line: #b07d00;
+  --color-hl-translation: #dff1fb;
+  --color-hl-translation-line: #1f6fa8;
 }
 
 html {
