@@ -66,4 +66,41 @@ class AnalysisStatus(StrEnum):
 
 class UserRole(StrEnum):
     LECTURER = "lecturer"
-    ADMIN = "admin"
+    ADMIN = "admin"  # institution admin
+    PLATFORM_ADMIN = "platform_admin"  # runs the service: institutions, not their documents
+
+
+class ActivityAction(StrEnum):
+    """What a user did (audit log). Account actions are visible to platform admins too."""
+
+    LOGIN = "login"
+    LOGIN_FAILED = "login_failed"
+    PASSWORD_CHANGED = "password_changed"
+    USER_CREATED = "user_created"
+    USER_UPDATED = "user_updated"
+    USER_PASSWORD_RESET = "user_password_reset"
+    INSTITUTION_CREATED = "institution_created"
+    INSTITUTION_UPDATED = "institution_updated"
+    DOCUMENT_UPLOADED = "document_uploaded"
+    ANALYSIS_STARTED = "analysis_started"
+    MATCH_EXCLUDED = "match_excluded"
+    MATCH_INCLUDED = "match_included"
+    SOURCE_EXCLUDED = "source_excluded"
+    SOURCE_INCLUDED = "source_included"
+    REPORT_EXPORTED = "report_exported"
+    REPOSITORY_ADDED = "repository_added"
+    REPOSITORY_REMOVED = "repository_removed"
+
+
+ACCOUNT_ACTIONS = frozenset(
+    {
+        ActivityAction.LOGIN,
+        ActivityAction.LOGIN_FAILED,
+        ActivityAction.PASSWORD_CHANGED,
+        ActivityAction.USER_CREATED,
+        ActivityAction.USER_UPDATED,
+        ActivityAction.USER_PASSWORD_RESET,
+        ActivityAction.INSTITUTION_CREATED,
+        ActivityAction.INSTITUTION_UPDATED,
+    }
+)

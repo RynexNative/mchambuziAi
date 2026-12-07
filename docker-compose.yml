@@ -111,6 +111,7 @@ services:
       args:
         VITE_API_URL: ${VITE_API_URL}
         VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
+        VITE_MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
     depends_on:
       api:
         condition: service_healthy

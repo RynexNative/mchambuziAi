@@ -1,10 +1,13 @@
 """Admin commands.
 
-    python -m app.cli create-admin --email EMAIL [--institution NAME]
+    python -m app.cli create-platform-admin --email EMAIL
+    python -m app.cli create-admin --email EMAIL --institution NAME
     python -m app.cli reindex-repository
     python -m app.cli prepare-models
 
-The admin password is read from CHANZO_ADMIN_PASSWORD, or asked for interactively.
+The password is read from CHANZO_ADMIN_PASSWORD, or asked for interactively.
+A platform admin runs the service: they create institutions (each with its first admin) in the
+web app. `create-admin` is a shortcut for setting up one institution without a platform admin.
 Re-index after changing SHINGLE_SIZE, MIN_MATCH_WORDS, SEMANTIC_MIN_WORDS or EMBEDDING_MODEL:
 index rows of another scheme or model are never compared.
 """
@@ -18,41 +21,61 @@ import sys
 
 from sqlalchemy import select
 
+from app.accounts.users import EmailTakenError, add_institution, add_user
 from app.core.config import get_settings
 from app.core.db import get_session_factory
-from app.core.security import hash_password
 from app.domain.enums import DocumentStatus, UserRole
 from app.embeddings import get_embedder
 from app.models.document import Document
 from app.models.institution import Institution
-from app.models.user import User
 from app.schemas.auth import UserCreate
 from app.workers.embeddings import index_embeddings
 from app.workers.fingerprints import fingerprint_config, index_document
 
 
-def create_admin(email: str, password: str, institution_name: str | None) -> str:
-    data = UserCreate(email=email, password=password, role=UserRole.ADMIN)  # validates both
+def _validated(email: str, password: str) -> UserCreate:
+    return UserCreate(email=email, password=password)  # raises ValueError when invalid
+
+
+def create_platform_admin(email: str, password: str) -> str:
+    data = _validated(email, password)
     with get_session_factory()() as session:
-        if session.scalar(select(User).where(User.email == data.email)) is not None:
-            return f"User {data.email} already exists; nothing changed."
-        institution = None
-        if institution_name:
-            institution = session.scalar(
-                select(Institution).where(Institution.name == institution_name)
-            ) or Institution(name=institution_name)
-            session.add(institution)
-            session.flush()
-        session.add(
-            User(
+        try:
+            add_user(
+                session,
                 email=data.email,
-                password_hash=hash_password(data.password),
-                role=UserRole.ADMIN,
-                institution_id=institution.id if institution else None,
+                password=data.password,
+                role=UserRole.PLATFORM_ADMIN,
+                institution_id=None,
             )
-        )
+        except EmailTakenError:
+            return f"User {data.email} already exists; nothing changed."
         session.commit()
-    return f"Admin {data.email} created."
+    return f"Platform admin {data.email} created."
+
+
+def create_admin(email: str, password: str, institution_name: str) -> str:
+    """Institution admin. The institution is created when it does not exist yet."""
+    data = _validated(email, password)
+    name = " ".join(institution_name.split())
+    if not name:
+        raise ValueError("the institution name must not be empty")
+    with get_session_factory()() as session:
+        institution = session.scalar(select(Institution).where(Institution.name == name))
+        if institution is None:
+            institution = add_institution(session, name)
+        try:
+            add_user(
+                session,
+                email=data.email,
+                password=data.password,
+                role=UserRole.ADMIN,
+                institution_id=institution.id,
+            )
+        except EmailTakenError:
+            return f"User {data.email} already exists; nothing changed."
+        session.commit()
+    return f"Admin {data.email} created for {name}."
 
 
 def reindex_repository() -> str:
@@ -92,9 +115,11 @@ def prepare_models() -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
-    admin = commands.add_parser("create-admin", help="create the first admin user")
+    platform = commands.add_parser("create-platform-admin", help="create a platform admin")
+    platform.add_argument("--email", required=True)
+    admin = commands.add_parser("create-admin", help="create an institution admin")
     admin.add_argument("--email", required=True)
-    admin.add_argument("--institution", help="institution name (created if missing)")
+    admin.add_argument("--institution", required=True, help="institution name (created if missing)")
     commands.add_parser("reindex-repository", help="rebuild the repository indexes")
     commands.add_parser("prepare-models", help="download and load the embedding model")
     args = parser.parse_args(argv)
@@ -108,7 +133,10 @@ def main(argv: list[str] | None = None) -> int:
 
     password = os.environ.get("CHANZO_ADMIN_PASSWORD") or getpass.getpass("Password: ")
     try:
-        print(create_admin(args.email, password, args.institution))
+        if args.command == "create-platform-admin":
+            print(create_platform_admin(args.email, password))
+        else:
+            print(create_admin(args.email, password, args.institution))
     except ValueError as exc:  # pydantic validation errors
         print(f"error: {exc}", file=sys.stderr)
         return 2

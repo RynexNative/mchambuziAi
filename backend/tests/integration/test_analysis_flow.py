@@ -18,6 +18,7 @@ from app.core.db import get_session_factory
 from app.core.security import hash_password
 from app.domain.enums import UserRole
 from app.main import create_app
+from app.models.activity import ActivityEvent
 from app.models.document import Document
 from app.models.embedding import SentenceEmbedding
 from app.models.fingerprint import ChunkFingerprint
@@ -56,6 +57,7 @@ def emails(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[tuple[st
         session.commit()
     yield admin, lecturer
     with get_session_factory()() as session:
+        session.execute(delete(ActivityEvent).where(ActivityEvent.institution_id == institution.id))
         session.execute(delete(Document).where(Document.institution_id == institution.id))
         session.execute(delete(User).where(User.institution_id == institution.id))
         session.execute(delete(Institution).where(Institution.id == institution.id))

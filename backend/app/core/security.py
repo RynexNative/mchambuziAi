@@ -27,6 +27,7 @@ class InvalidTokenError(Exception):
 class TokenClaims:
     user_id: uuid.UUID
     role: UserRole
+    version: int
 
 
 def hash_password(password: str) -> str:
@@ -45,6 +46,7 @@ def create_access_token(
     role: UserRole,
     secret: str,
     expire_minutes: int,
+    version: int = 0,
     now: datetime | None = None,
 ) -> str:
     _check_secret(secret)
@@ -52,6 +54,7 @@ def create_access_token(
     payload = {
         "sub": str(user_id),
         "role": role.value,
+        "ver": version,
         "iat": issued,
         "exp": issued + timedelta(minutes=expire_minutes),
     }
@@ -62,10 +65,14 @@ def decode_access_token(token: str, secret: str) -> TokenClaims:
     _check_secret(secret)
     try:
         payload = jwt.decode(
-            token, secret, algorithms=[ALGORITHM], options={"require": ["sub", "exp"]}
+            token, secret, algorithms=[ALGORITHM], options={"require": ["sub", "exp", "iat", "ver"]}
         )
-        return TokenClaims(user_id=uuid.UUID(payload["sub"]), role=UserRole(payload["role"]))
-    except (jwt.PyJWTError, KeyError, ValueError) as exc:
+        return TokenClaims(
+            user_id=uuid.UUID(payload["sub"]),
+            role=UserRole(payload["role"]),
+            version=int(payload["ver"]),
+        )
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError) as exc:
         raise InvalidTokenError from exc
 
 

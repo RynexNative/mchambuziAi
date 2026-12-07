@@ -3,6 +3,7 @@
 import uuid
 
 from app.domain.enums import Verdict
+from app.models.activity import ActivityEvent
 from app.models.match import Match
 from app.schemas.report import REPORT_DISCLAIMER
 from tests.unit.api.corpus import COPIED, OWN_TEXT, REFERENCE
@@ -87,6 +88,12 @@ def test_excluding_a_source_recomputes_and_can_be_undone(
 
     restored = client.post(url, json={**body, "excluded": False}, headers=headers).json()
     assert restored["by_source"][0]["source_ref"] == source_id
+
+    # The activity log names the source by its title, not only by its id.
+    with db() as session:
+        events = session.query(ActivityEvent).filter_by(target_id=uuid.UUID(analysis["id"])).all()
+    titles = {e.details.get("source_title") for e in events if "source_ref" in e.details}
+    assert titles == {"Tasnifu ya Zamani"}
 
     unknown = client.post(url, json={**body, "source_ref": "10.1/none"}, headers=headers)
     assert unknown.status_code == 404

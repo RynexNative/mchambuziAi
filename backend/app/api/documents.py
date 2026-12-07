@@ -13,12 +13,13 @@ from pathlib import PurePath
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from sqlalchemy import ColumnElement, func, or_, select, true
+from sqlalchemy import ColumnElement, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, SessionDep, SettingsDep
+from app.activity.record import record_activity
+from app.api.deps import MemberUser, SessionDep, SettingsDep
 from app.core.config import Settings
-from app.domain.enums import DocumentStatus, MimeType, UserRole
+from app.domain.enums import ActivityAction, DocumentStatus, MimeType, UserRole
 from app.models.chunk import Chunk
 from app.models.document import Document
 from app.models.section import Section
@@ -105,17 +106,16 @@ def read_limited(upload: UploadFile, max_bytes: int) -> bytes:
 
 
 def visible_documents(user: User) -> ColumnElement[bool]:
-    """Filter: lecturers see their own uploads; admins also see their institution's."""
+    """Lecturers see their own uploads; admins also see their institution's. Platform admins
+    run the service and see no documents (student work stays inside the institution)."""
+    if user.role is UserRole.PLATFORM_ADMIN:
+        return false()
     if user.role is UserRole.ADMIN:
-        if user.institution_id is None:
-            return true()  # single-institution install: the admin sees everything
         return or_(Document.uploaded_by == user.id, Document.institution_id == user.institution_id)
     return Document.uploaded_by == user.id
 
 
-def get_visible_document(
-    session: SessionDep, user: CurrentUser, document_id: uuid.UUID
-) -> Document:
+def get_visible_document(session: SessionDep, user: MemberUser, document_id: uuid.UUID) -> Document:
     document = session.scalar(
         select(Document).where(Document.id == document_id, visible_documents(user))
     )
@@ -173,6 +173,14 @@ def store_upload(
         storage_key=key,
     )
     session.add(document)
+    record_activity(
+        session,
+        user,
+        ActivityAction.REPOSITORY_ADDED if in_repository else ActivityAction.DOCUMENT_UPLOADED,
+        target_type="document",
+        target_id=document_id,
+        details={"title": document.title},
+    )
     try:
         session.commit()
     except Exception:
@@ -194,7 +202,7 @@ def store_upload(
 def upload_document(
     session: SessionDep,
     settings: SettingsDep,
-    user: CurrentUser,
+    user: MemberUser,
     storage: StorageDep,
     enqueue: EnqueueDep,
     file: Annotated[UploadFile, File(description="PDF or DOCX")],
@@ -210,13 +218,18 @@ def upload_document(
 @router.get("")
 def list_documents(
     session: SessionDep,
-    user: CurrentUser,
+    user: MemberUser,
+    uploaded_by: uuid.UUID | None = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[DocumentRead]:
+    """Newest first. Admins can narrow the list to one person's uploads with `uploaded_by`."""
     documents = session.scalars(
         select(Document)
-        .where(visible_documents(user))
+        .where(
+            visible_documents(user),
+            Document.uploaded_by == uploaded_by if uploaded_by else true(),
+        )
         .order_by(Document.created_at.desc(), Document.id)
         .offset(offset)
         .limit(limit)

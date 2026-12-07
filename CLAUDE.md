@@ -40,7 +40,8 @@ have. Our advantages are:
 | Role | What they do |
 |---|---|
 | **Lecturer / Supervisor** | Uploads documents, runs analyses, reads reports, excludes sources, exports PDF reports |
-| **Admin (institution)** | Manages the local repository (adds past theses), manages users |
+| **Admin (institution)** | Everything a lecturer can, for the whole institution; manages the local repository (adds past theses), the institution's users (create, deactivate, reset password, change role), and reads its activity log and usage statistics |
+| **Platform admin** | Runs the service: creates, renames and suspends institutions (each with its first admin), manages users of any institution, reads account events. **Never sees documents.** Created with the CLI only (ADR 0008) |
 | *(later)* Student | Pre-checks own work before submission. **Out of scope for MVP** |
 
 ---
@@ -319,25 +320,43 @@ class Report:
     disclaimer: str                      # "This report assists; final judgement belongs to a human reviewer."
 ```
 
-Supporting tables (not part of the API contracts yet): `institutions` (id, name) and `users` (id, email,
-password_hash, role `lecturer`/`admin`, institution_id). `sections` also has a surrogate `id` in the database.
+Supporting tables (not part of the API contracts yet; ADR 0008): `institutions` (id, name, is_active),
+`users` (id, email, full_name, password_hash, role `lecturer`/`admin`/`platform_admin`, institution_id —
+null only for platform admins, is_active, last_login_at, password_changed_at, token_version) and
+`activity_events` (id, actor_id, institution_id, action, target_type, target_id, details, created_at).
+`sections` also has a surrogate `id` in the database. Their schemas are in `backend/app/schemas/auth.py`,
+`institution.py` and `activity.py`; the TypeScript mirror is `frontend/src/types/accounts.ts`.
 
 ---
 
 ## 10. API (MVP)
 
 ```
-POST   /auth/register                     (admin creates users in MVP)
-POST   /auth/login
+POST   /auth/login                        401 wrong email/password; 403 account or institution not active
+GET    /auth/me                           my account + institution name
+POST   /auth/password                     change my password -> new token (other sessions end)
+POST   /auth/register                     (admin / platform admin) create a user
+
+GET    /users                             (admin: own institution; platform admin: all) ?institution_id=&role=&is_active=&q=
+GET    /users/{id}
+PATCH  /users/{id}                        full_name / role / is_active
+POST   /users/{id}/password               (admin) reset a password; the user's sessions end
+GET    /activity                          audit log ?user_id=&action=&since=&until= (platform admin: account events only)
+GET    /stats                             (admin) usage totals, per person, per month (?months=)
+
+GET    /platform/institutions             (platform admin) institutions with counts
+POST   /platform/institutions             (platform admin) institution + its first admin
+PATCH  /platform/institutions/{id}        (platform admin) rename / suspend / restore
 
 POST   /documents                         upload file -> Document
-GET    /documents                         list my documents
+GET    /documents                         list my documents (admins: the institution's; ?uploaded_by=)
 GET    /documents/{id}
 GET    /documents/{id}/text               extracted text (chunk offsets index this)
 GET    /documents/{id}/sections
 GET    /documents/{id}/chunks             paginated (?offset=&limit=)
 
 POST   /documents/{id}/analyses           start analysis -> Analysis (queued)
+GET    /documents/{id}/analyses           every analysis of the document, newest first
 GET    /analyses/{id}                     status + progress
 GET    /analyses/{id}/matches             paginated matches in document order (?offset=&limit=)
 GET    /analyses/{id}/report              Report JSON
@@ -426,7 +445,7 @@ Never commit real secrets. Keep `.env.example` up to date.
 | **5. Report** | Scoring, report viewer with highlights, source exclusion, PDF export | A lecturer can read, adjust and export a report |
 | **6. Evaluation + demo** | Run the eval set, tune thresholds, fix bugs, prepare the demo script | Metrics table in `eval/results.md`; clean demo |
 
-**Current phase: Phase 4 (External + LLM).** Phase 0 done 2026-12-06. Phase 1 done 2026-12-07. Phase 2 done 2026-12-07. Phase 3 done 2026-12-07 (ADR 0005). Update this line as the project moves forward.
+**Current phase: Phase 5 (Report): backend done 2026-12-07 (ADR 0007, accounts ADR 0008); frontend app in progress.** Phase 0 done 2026-12-06. Phase 1 done 2026-12-07. Phase 2 done 2026-12-07. Phase 3 done 2026-12-07 (ADR 0005). Phase 4 done 2026-12-07 (ADR 0006). Update this line as the project moves forward.
 
 ---
 

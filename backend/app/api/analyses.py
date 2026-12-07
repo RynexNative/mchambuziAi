@@ -15,9 +15,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select, update
 
-from app.api.deps import CurrentUser, SessionDep, SettingsDep
+from app.activity.record import record_activity
+from app.api.deps import MemberUser, SessionDep, SettingsDep
 from app.api.documents import Enqueue, VisibleDocument, require_extracted, visible_documents
-from app.domain.enums import AnalysisStatus
+from app.domain.enums import ActivityAction, AnalysisStatus
 from app.models.analysis import Analysis
 from app.models.chunk import Chunk
 from app.models.document import Document
@@ -52,9 +53,7 @@ def get_analysis_enqueuer(settings: SettingsDep) -> Enqueue:
 AnalysisEnqueueDep = Annotated[Enqueue, Depends(get_analysis_enqueuer)]
 
 
-def get_visible_analysis(
-    session: SessionDep, user: CurrentUser, analysis_id: uuid.UUID
-) -> Analysis:
+def get_visible_analysis(session: SessionDep, user: MemberUser, analysis_id: uuid.UUID) -> Analysis:
     analysis = session.scalar(
         select(Analysis)
         .join(Document, Document.id == Analysis.document_id)
@@ -72,6 +71,7 @@ VisibleAnalysis = Annotated[Analysis, Depends(get_visible_analysis)]
 def start_analysis(
     session: SessionDep,
     settings: SettingsDep,
+    user: MemberUser,
     document: VisibleDocument,
     enqueue: AnalysisEnqueueDep,
 ) -> AnalysisRead:
@@ -83,6 +83,16 @@ def start_analysis(
         config_snapshot=config_snapshot(settings),
     )
     session.add(analysis)
+    session.flush()
+    record_activity(
+        session,
+        user,
+        ActivityAction.ANALYSIS_STARTED,
+        target_type="analysis",
+        target_id=analysis.id,
+        institution_id=document.institution_id,
+        details={"document_id": str(document.id), "title": document.title},
+    )
     session.commit()
     session.refresh(analysis)
     try:
@@ -93,6 +103,17 @@ def start_analysis(
         analysis.error = "The analysis could not be queued. Try again later."
         session.commit()
     return AnalysisRead.model_validate(analysis)
+
+
+@router.get("/documents/{document_id}/analyses")
+def list_document_analyses(session: SessionDep, document: VisibleDocument) -> list[AnalysisRead]:
+    """Every analysis of one document, newest first."""
+    analyses = session.scalars(
+        select(Analysis)
+        .where(Analysis.document_id == document.id)
+        .order_by(Analysis.created_at.desc(), Analysis.id)
+    )
+    return [AnalysisRead.model_validate(a) for a in analyses]
 
 
 @router.get("/analyses/{analysis_id}")
@@ -149,8 +170,12 @@ def get_report(session: SessionDep, analysis: CompletedAnalysis) -> Report:
     response_class=Response,
     responses={200: {"content": {"application/pdf": {}}}},
 )
-def get_report_pdf(session: SessionDep, analysis: CompletedAnalysis) -> Response:
+def get_report_pdf(session: SessionDep, user: MemberUser, analysis: CompletedAnalysis) -> Response:
     pdf, filename = export_pdf(session, analysis, datetime.now(UTC))
+    record_activity(
+        session, user, ActivityAction.REPORT_EXPORTED, target_type="analysis", target_id=analysis.id
+    )
+    session.commit()
     return Response(
         pdf,
         media_type="application/pdf",
@@ -160,7 +185,11 @@ def get_report_pdf(session: SessionDep, analysis: CompletedAnalysis) -> Response
 
 @router.patch("/analyses/{analysis_id}/matches/{match_id}")
 def update_match(
-    session: SessionDep, analysis: CompletedAnalysis, match_id: uuid.UUID, body: MatchUpdate
+    session: SessionDep,
+    user: MemberUser,
+    analysis: CompletedAnalysis,
+    match_id: uuid.UUID,
+    body: MatchUpdate,
 ) -> MatchRead:
     """Leave one match out of the score, or put it back."""
     match = session.scalar(
@@ -168,14 +197,25 @@ def update_match(
     )
     if match is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Match not found")
-    match.excluded_by_user = body.excluded_by_user
+    if match.excluded_by_user != body.excluded_by_user:
+        match.excluded_by_user = body.excluded_by_user
+        record_activity(
+            session,
+            user,
+            ActivityAction.MATCH_EXCLUDED
+            if body.excluded_by_user
+            else ActivityAction.MATCH_INCLUDED,
+            target_type="analysis",
+            target_id=analysis.id,
+            details={"match_id": str(match.id)},
+        )
     session.commit()
     return MatchRead.model_validate(match)
 
 
 @router.post("/analyses/{analysis_id}/exclude-source")
 def exclude_source(
-    session: SessionDep, analysis: CompletedAnalysis, body: SourceExclusion
+    session: SessionDep, user: MemberUser, analysis: CompletedAnalysis, body: SourceExclusion
 ) -> Report:
     """Exclude (or include again) every match from one source, then return the new report."""
     updated = session.execute(
@@ -189,5 +229,27 @@ def exclude_source(
     )
     if not updated.rowcount:  # type: ignore[attr-defined]
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No matches from this source")
+    title = session.scalar(
+        select(Match.source_title)
+        .where(
+            Match.analysis_id == analysis.id,
+            Match.source_type == body.source_type,
+            Match.source_ref == body.source_ref,
+            Match.source_title.is_not(None),
+        )
+        .limit(1)
+    )
+    record_activity(
+        session,
+        user,
+        ActivityAction.SOURCE_EXCLUDED if body.excluded else ActivityAction.SOURCE_INCLUDED,
+        target_type="analysis",
+        target_id=analysis.id,
+        details={
+            "source_type": body.source_type.value,
+            "source_ref": body.source_ref,
+            "source_title": title,
+        },
+    )
     session.commit()
     return build_report(session, analysis)

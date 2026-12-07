@@ -23,6 +23,7 @@ from fastapi import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.activity.record import record_activity
 from app.api.deps import AdminUser, SessionDep, SettingsDep
 from app.api.documents import (
     MAX_TITLE_LENGTH,
@@ -33,7 +34,7 @@ from app.api.documents import (
     store_upload,
     visible_documents,
 )
-from app.domain.enums import DocumentStatus
+from app.domain.enums import ActivityAction, DocumentStatus
 from app.models.document import Document
 from app.schemas.document import DocumentRead
 from app.workers.embeddings import queue_embedding, remove_embeddings
@@ -81,6 +82,15 @@ def add_to_repository(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Text extraction failed for this document; upload it again."
         )
+    if not document.in_repository:
+        record_activity(
+            session,
+            admin,
+            ActivityAction.REPOSITORY_ADDED,
+            target_type="document",
+            target_id=document.id,
+            details={"title": document.title},
+        )
     document.in_repository = True
     extracted = document.status is DocumentStatus.EXTRACTED
     if extracted:
@@ -117,6 +127,14 @@ def remove_from_repository(
     if not document.in_repository:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document is not in the repository")
     document.in_repository = False
+    record_activity(
+        session,
+        admin,
+        ActivityAction.REPOSITORY_REMOVED,
+        target_type="document",
+        target_id=document.id,
+        details={"title": document.title},
+    )
     remove_document(session, document.id)
     remove_embeddings(session, document.id)
     session.commit()

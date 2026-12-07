@@ -32,9 +32,25 @@ def test_garbage_hash_does_not_raise() -> None:
 
 def test_token_round_trip() -> None:
     user_id = uuid.uuid4()
-    claims = decode_access_token(create_access_token(user_id, UserRole.ADMIN, SECRET, 5), SECRET)
+    token = create_access_token(user_id, UserRole.ADMIN, SECRET, 5, version=3)
+    claims = decode_access_token(token, SECRET)
     assert claims.user_id == user_id
     assert claims.role is UserRole.ADMIN
+    assert claims.version == 3
+
+
+def test_token_without_version_is_rejected() -> None:
+    import jwt
+
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(uuid.uuid4()),
+        "role": "lecturer",
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+    }
+    with pytest.raises(InvalidTokenError):
+        decode_access_token(jwt.encode(payload, SECRET, algorithm="HS256"), SECRET)
 
 
 def test_expired_token_is_rejected() -> None:
