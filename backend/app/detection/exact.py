@@ -17,6 +17,7 @@ from app.detection.fingerprint import FingerprintConfig, compare
 class SuspectChunk:
     id: uuid.UUID
     text: str
+    start: int = 0  # offset of the chunk in its document's text
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class SourceChunk:
     id: uuid.UUID
     document_id: uuid.UUID
     text: str
+    start: int = 0
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,10 @@ class ExactMatch:
     source_document_id: uuid.UUID
     similarity: float  # share of the suspect chunk's words inside copied runs
     matched_words: int
+    start: int  # copied text: first to last shared run, in the suspect document
+    end: int
+    source_start: int  # the same text in the source document
+    source_end: int
 
 
 def candidates_by_chunk(
@@ -72,12 +78,18 @@ def find_exact_matches(
             result = compare(suspect.text, source.text, config)
             if result is None:
                 continue
+            # Shared runs are the same word sequences on both sides, so this is never None.
+            in_source = compare(source.text, suspect.text, config) or result
             match = ExactMatch(
                 suspect_chunk_id=suspect.id,
                 source_chunk_id=source.id,
                 source_document_id=source.document_id,
                 similarity=round(result.coverage, 4),
                 matched_words=result.matched_words,
+                start=suspect.start + result.start,
+                end=suspect.start + result.end,
+                source_start=source.start + in_source.start,
+                source_end=source.start + in_source.end,
             )
             current = best.get(source.document_id)
             if current is None or match.matched_words > current.matched_words:

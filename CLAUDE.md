@@ -216,7 +216,7 @@ chanzo/
 │   │   ├── ingestion/            # extract.py, ocr.py, language.py, structure.py, chunking.py
 │   │   ├── detection/            # fingerprint.py, exact.py, semantic.py, merge.py, scoring.py
 │   │   ├── sources/              # base.py, openalex.py, crossref.py, core.py, websearch.py
-│   │   ├── embeddings/           # base.py (interface), bge_m3.py, labse.py
+│   │   ├── embeddings/           # base.py (interface), local.py (sentence-transformers: LaBSE, BGE-M3)
 │   │   ├── llm/                  # base.py (interface), anthropic.py, ollama.py, verify.py, prompts/
 │   │   ├── storage/              # base.py, local.py, s3.py
 │   │   └── reports/              # builder.py, pdf.py, templates/
@@ -276,7 +276,9 @@ class Chunk:
 class Match:
     id: UUID
     analysis_id: UUID
-    chunk_id: UUID                 # suspect chunk in the submitted doc
+    chunk_id: UUID                 # suspect chunk in the submitted doc (where the passage starts)
+    start_char: int                # matched passage in the submitted doc's extracted text;
+    end_char: int                  # adjacent matches from one source are merged into one passage
     source_type: Literal["repository", "openalex", "crossref", "core", "semantic_scholar", "web"]
     source_ref: str                # repository doc id, DOI, or URL
     source_title: str | None
@@ -367,6 +369,7 @@ VITE_API_URL=http://localhost:8000
 
 EMBEDDING_MODEL=sentence-transformers/LaBSE
 EMBEDDING_DEVICE=cpu
+EMBEDDING_REVISION=                 # optional Hugging Face commit to pin; the loaded one is recorded per analysis
 
 LLM_PROVIDER=anthropic              # anthropic | ollama
 LLM_MODEL=claude-haiku-5-5
@@ -389,6 +392,7 @@ ANALYSIS_TIMEOUT_SECONDS=3600
 SHINGLE_SIZE=5                      # exact match: copies of MIN_MATCH_WORDS+ words are always found
 SEMANTIC_CANDIDATE_THRESHOLD=0.70
 SEMANTIC_TOP_K=5
+SEMANTIC_MIN_WORDS=5                 # sentences shorter than this are not embedded
 MIN_MATCH_WORDS=8
 
 JWT_SECRET=
@@ -410,7 +414,7 @@ Never commit real secrets. Keep `.env.example` up to date.
 | **5. Report** | Scoring, report viewer with highlights, source exclusion, PDF export | A lecturer can read, adjust and export a report |
 | **6. Evaluation + demo** | Run the eval set, tune thresholds, fix bugs, prepare the demo script | Metrics table in `eval/results.md`; clean demo |
 
-**Current phase: Phase 3 (Semantic + cross-lingual).** Phase 0 done 2026-12-06. Phase 1 done 2026-12-07. Phase 2 done 2026-12-07. Update this line as the project moves forward.
+**Current phase: Phase 4 (External + LLM).** Phase 0 done 2026-12-06. Phase 1 done 2026-12-07. Phase 2 done 2026-12-07. Phase 3 done 2026-12-07 (ADR 0005). Update this line as the project moves forward.
 
 ---
 

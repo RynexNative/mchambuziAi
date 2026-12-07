@@ -46,7 +46,12 @@ curl -s localhost:8000/analyses/<analysis-id> -H "Authorization: Bearer $TOKEN"
 curl -s localhost:8000/analyses/<analysis-id>/matches -H "Authorization: Bearer $TOKEN"
 ```
 
-After changing `SHINGLE_SIZE` or `MIN_MATCH_WORDS`, rebuild the index:
+An analysis finds exact copies (shared runs of 8+ words) and paraphrases or EN↔SW translations
+(LaBSE sentence embeddings, ADR 0005). The embedding model (about 1.9 GB) is downloaded into the
+`models` volume on first use; download it ahead of time with
+`docker compose exec api python -m app.cli prepare-models`.
+
+After changing `SHINGLE_SIZE`, `MIN_MATCH_WORDS` or `EMBEDDING_MODEL`, rebuild both indexes:
 `docker compose exec api python -m app.cli reindex-repository`.
 
 Upload only synthetic or permission-cleared documents while testing.
@@ -74,9 +79,10 @@ backend/
     schemas/    Pydantic data contracts, one file per contract
     api/        HTTP routers, one file per feature (auth, documents, repository, analyses, health)
     ingestion/  extract (PDF/DOCX), OCR, language, structure, chunking: pure functions
-    detection/  fingerprints (winnowed shingles) and exact matching: pure functions
+    detection/  fingerprints, exact and semantic matching, merging into passages: pure functions
+    embeddings/ embedding model interface and the local sentence-transformers model
     storage/    file storage interface (local folder now)
-    workers/    RQ queues, worker entrypoint, ingestion and analysis jobs, repository index
+    workers/    RQ queues, worker entrypoint, ingestion, embedding and analysis jobs, repository indexes
   alembic/      database migrations
   tests/        unit/ (no services needed), integration/ (PostgreSQL)
 frontend/

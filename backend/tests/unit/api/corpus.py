@@ -5,7 +5,9 @@ import uuid
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
+from app.workers.embeddings import index_embeddings
 from app.workers.ingestion import run_ingestion
+from tests.unit.fakes import FakeEmbedder
 from tests.unit.ingestion.builders import make_docx
 
 REPOSITORY_TEXT = [
@@ -32,6 +34,19 @@ def thesis(paragraphs: list[str], references: tuple[str, ...] = (REFERENCE,)) ->
     return make_docx(blocks)
 
 
-def ingest(db: sessionmaker[Session], settings: Settings, document_id: str) -> None:
+def ingest(
+    db: sessionmaker[Session],
+    settings: Settings,
+    document_id: str,
+    embedder: FakeEmbedder | None = None,
+) -> None:
+    """Run ingestion; a repository document is embedded at once (the worker queues a job)."""
+
+    def embed_now(repository_document: uuid.UUID) -> None:
+        with db() as session:
+            index_embeddings(session, repository_document, embedder or FakeEmbedder(), settings)
+
     with db() as session:
-        run_ingestion(session, uuid.UUID(document_id), settings, ocr=None)
+        run_ingestion(
+            session, uuid.UUID(document_id), settings, ocr=None, enqueue_embedding=embed_now
+        )

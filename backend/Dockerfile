@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_HTTP_TIMEOUT=300 \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
+    HF_HOME=/data/models \
     PATH="/opt/venv/bin:$PATH"
 COPY --from=ghcr.io/astral-sh/uv:0.11.21 /uv /usr/local/bin/uv
 WORKDIR /app
@@ -22,7 +23,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-swa \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --create-home --uid 1000 chanzo \
-    && mkdir -p /data/uploads && chown chanzo /data/uploads
+    && mkdir -p /data/uploads /data/models && chown chanzo /data/uploads /data/models
 COPY --from=deps /opt/venv /opt/venv
 COPY --chown=chanzo . .
 USER chanzo

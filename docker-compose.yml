@@ -7,6 +7,7 @@ x-backend: &backend
   env_file: .env
   volumes:
     - uploads:/data/uploads
+    - models:/data/models # embedding model weights (about 1.9 GB for LaBSE), downloaded once
   depends_on:
     db:
       condition: service_healthy
@@ -66,6 +67,7 @@ services:
   worker:
     <<: *backend
     command: ["python", "-m", "app.workers.run"]
+    restart: unless-stopped # jobs run inside the worker process (SimpleWorker)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -85,3 +87,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  models:

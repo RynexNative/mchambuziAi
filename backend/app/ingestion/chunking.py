@@ -104,7 +104,7 @@ def _segments(
 
 def _windows(sentences: Sequence[Span], text: str, config: ChunkingConfig) -> Iterator[Span]:
     """Sliding windows of whole sentences, shrunk or split so none exceeds max_words."""
-    units = [piece for s in sentences for piece in _split_long(text, s, config.max_words)]
+    units = [piece for s in sentences for piece in split_long(text, s, config.max_words)]
     i = 0
     while i < len(units):
         size = 1
@@ -120,7 +120,8 @@ def _windows(sentences: Sequence[Span], text: str, config: ChunkingConfig) -> It
         i += min(config.stride_sentences, size)
 
 
-def _split_long(text: str, sentence: Span, max_words: int) -> list[Span]:
+def split_long(text: str, sentence: Span, max_words: int) -> list[Span]:
+    """The sentence, or word-split pieces of it when it has more than `max_words` words."""
     words = list(_WORD.finditer(text, sentence.start, sentence.end))
     if len(words) <= max_words:
         return [sentence]

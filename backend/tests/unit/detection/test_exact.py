@@ -57,3 +57,15 @@ def test_index_and_lookup_round_trip() -> None:
     sources = {source.id: source, clean.id: clean}
     [match] = find_exact_matches([suspect], sources, candidates, CONFIG)
     assert match.similarity == 1.0
+
+
+def test_spans_are_document_offsets_on_both_sides() -> None:
+    suspect_doc = f"Utangulizi wangu. {COPIED} {OTHER}"
+    source_doc = f"{OTHER}\n\nSura ya pili. {COPIED}"
+    suspect_start = suspect_doc.index("Utangulizi")
+    source_start = source_doc.index("Sura")
+    suspect = SuspectChunk(uuid.uuid4(), suspect_doc[suspect_start:], start=suspect_start)
+    source = SourceChunk(uuid.uuid4(), uuid.uuid4(), source_doc[source_start:], start=source_start)
+    [match] = find_exact_matches([suspect], {source.id: source}, {suspect.id: {source.id}}, CONFIG)
+    assert suspect_doc[match.start : match.end] == COPIED.rstrip(".")
+    assert source_doc[match.source_start : match.source_end] == COPIED.rstrip(".")

@@ -9,13 +9,24 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AdminUser, SessionDep, SettingsDep
 from app.api.documents import (
     MAX_TITLE_LENGTH,
+    Enqueue,
     EnqueueDep,
     StorageDep,
     get_visible_document,
@@ -25,6 +36,7 @@ from app.api.documents import (
 from app.domain.enums import DocumentStatus
 from app.models.document import Document
 from app.schemas.document import DocumentRead
+from app.workers.embeddings import queue_embedding, remove_embeddings
 from app.workers.fingerprints import fingerprint_config, index_document, remove_document
 
 router = APIRouter(prefix="/repository/documents", tags=["repository"])
@@ -47,9 +59,21 @@ def upload_to_repository(
     return DocumentRead.model_validate(document)
 
 
+def get_embedding_enqueuer(settings: SettingsDep) -> Enqueue:
+    """Queue the sentence-embedding job. Tests replace this dependency."""
+    return queue_embedding(settings)
+
+
+EmbeddingEnqueueDep = Annotated[Enqueue, Depends(get_embedding_enqueuer)]
+
+
 @router.post("/{document_id}")
 def add_to_repository(
-    session: SessionDep, settings: SettingsDep, admin: AdminUser, document_id: uuid.UUID
+    session: SessionDep,
+    settings: SettingsDep,
+    admin: AdminUser,
+    enqueue_embedding: EmbeddingEnqueueDep,
+    document_id: uuid.UUID,
 ) -> DocumentRead:
     """Add a document that was already uploaded, for example a thesis that has been approved."""
     document = _locked(session, get_visible_document(session, admin, document_id))
@@ -58,10 +82,13 @@ def add_to_repository(
             status.HTTP_409_CONFLICT, "Text extraction failed for this document; upload it again."
         )
     document.in_repository = True
-    if document.status is DocumentStatus.EXTRACTED:
+    extracted = document.status is DocumentStatus.EXTRACTED
+    if extracted:
         index_document(session, document.id, fingerprint_config(settings))
     # Still uploaded: the ingestion job sees the flag and indexes the chunks when they exist.
     session.commit()
+    if extracted:
+        enqueue_embedding(document.id)  # searchable by meaning once the job has run
     return DocumentRead.model_validate(document)
 
 
@@ -91,6 +118,7 @@ def remove_from_repository(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document is not in the repository")
     document.in_repository = False
     remove_document(session, document.id)
+    remove_embeddings(session, document.id)
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

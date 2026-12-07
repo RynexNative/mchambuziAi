@@ -20,6 +20,10 @@ dependencies = [
     "python-multipart>=0.0.34", # file uploads in FastAPI
     "pyjwt>=2.15.1", # JWT access tokens
     "argon2-cffi>=25.1.0", # password hashing
+    "sentence-transformers>=3.3", # local embedding models (LaBSE, ADR 0002) for semantic matching
+    "torch>=2.5", # sentence-transformers runtime; CPU-only build (see tool.uv.sources)
+    "huggingface-hub>=0.26", # resolves the embedding model to an exact, recorded revision
+    "pgvector>=0.3", # SQLAlchemy vector column type for the semantic index
 ]
 
 [dependency-groups]
@@ -32,6 +36,15 @@ dev = [
 
 [tool.uv]
 package = false
+
+# CPU-only torch: the VPS has no GPU, and the CUDA build is several GB larger.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.ruff]
 line-length = 100
@@ -61,7 +74,7 @@ exclude = ["alembic/versions/"]
 
 [[tool.mypy.overrides]]
 # Neither package ships type information.
-module = ["pytesseract", "pymupdf", "docx", "docx.*"]
+module = ["pytesseract", "pymupdf", "docx", "docx.*", "sentence_transformers", "sentence_transformers.*", "pgvector", "pgvector.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

@@ -59,6 +59,7 @@ jobs:
       SHINGLE_SIZE: "5"
       SEMANTIC_CANDIDATE_THRESHOLD: "0.70"
       SEMANTIC_TOP_K: "5"
+      SEMANTIC_MIN_WORDS: "5"
       MIN_MATCH_WORDS: "8"
     steps:
       - uses: actions/checkout@v4

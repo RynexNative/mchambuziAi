@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Callable
 from functools import lru_cache
 
 from sqlalchemy import delete, select
@@ -21,6 +22,7 @@ from app.models.chunk import Chunk
 from app.models.document import Document
 from app.models.section import Section
 from app.storage import get_storage
+from app.workers.embeddings import queue_embedding
 from app.workers.fingerprints import fingerprint_config, index_document
 
 logger = logging.getLogger(__name__)
@@ -62,12 +64,24 @@ def ingest_document(document_id: str) -> None:
     """RQ job entry point."""
     settings = get_settings()
     with get_session_factory()() as session:
-        run_ingestion(session, uuid.UUID(document_id), settings, lazy_ocr(settings))
+        run_ingestion(
+            session,
+            uuid.UUID(document_id),
+            settings,
+            lazy_ocr(settings),
+            queue_embedding(settings),
+        )
 
 
 def run_ingestion(
-    session: Session, document_id: uuid.UUID, settings: Settings, ocr: OcrFunc | None
+    session: Session,
+    document_id: uuid.UUID,
+    settings: Settings,
+    ocr: OcrFunc | None,
+    enqueue_embedding: Callable[[uuid.UUID], None] | None = None,
 ) -> None:
+    """Extract, chunk and save. A repository document also gets its fingerprints now, and its
+    sentence embeddings from a separate job (slow on CPU), queued with `enqueue_embedding`."""
     document = session.get(Document, document_id)
     if document is None:
         logger.warning("ingestion skipped: document %s no longer exists", document_id)
@@ -85,7 +99,9 @@ def run_ingestion(
         session.rollback()
         _fail(session, document, GENERIC_ERROR)
         return
-    save_result(session, document, result, fingerprint_config(settings))
+    in_repository = save_result(session, document, result, fingerprint_config(settings))
+    if in_repository and enqueue_embedding is not None:
+        enqueue_embedding(document.id)
     logger.info(
         "ingested document %s: %d chunks, %d OCR pages",
         document_id,
@@ -96,7 +112,7 @@ def run_ingestion(
 
 def save_result(
     session: Session, document: Document, result: IngestionResult, fingerprint: FingerprintConfig
-) -> None:
+) -> bool:
     """Replace any earlier sections and chunks, so re-running the job is safe.
 
     Deleting the old chunks also drops their fingerprints (cascade). A repository document is
@@ -135,9 +151,13 @@ def save_result(
     document.error = None
     session.flush()
     # Read the flag from the database: an admin may have added the document during the job.
-    if session.scalar(select(Document.in_repository).where(Document.id == document.id)):
+    in_repository = bool(
+        session.scalar(select(Document.in_repository).where(Document.id == document.id))
+    )
+    if in_repository:
         index_document(session, document.id, fingerprint)
     session.commit()
+    return in_repository
 
 
 def _fail(session: Session, document: Document, message: str) -> None:

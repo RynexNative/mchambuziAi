@@ -32,6 +32,7 @@ BASE_SETTINGS: dict[str, Any] = {
     "shingle_size": 5,
     "semantic_candidate_threshold": 0.8,
     "semantic_top_k": 5,
+    "semantic_min_words": 5,
     "min_match_words": 8,
 }
 

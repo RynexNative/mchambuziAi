@@ -16,6 +16,7 @@ class Match(UUIDPrimaryKeyMixin, Base):
         CheckConstraint(
             "confidence IS NULL OR confidence BETWEEN 0 AND 1", name="confidence_range"
         ),
+        CheckConstraint("start_char >= 0 AND end_char >= start_char", name="valid_span"),
     )
 
     analysis_id: Mapped[uuid.UUID] = mapped_column(
@@ -24,6 +25,9 @@ class Match(UUIDPrimaryKeyMixin, Base):
     chunk_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("chunks.id", ondelete="CASCADE"), index=True
     )
+    # Matched span in the submitted document's text (a passage may cover several chunks).
+    start_char: Mapped[int]
+    end_char: Mapped[int]
     source_type: Mapped[SourceType] = mapped_column(enum_column_type(SourceType))
     source_ref: Mapped[str] = mapped_column(String(2048))
     source_title: Mapped[str | None] = mapped_column(String(1000))

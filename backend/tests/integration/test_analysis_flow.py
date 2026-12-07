@@ -19,11 +19,16 @@ from app.core.security import hash_password
 from app.domain.enums import UserRole
 from app.main import create_app
 from app.models.document import Document
+from app.models.embedding import SentenceEmbedding
 from app.models.fingerprint import ChunkFingerprint
 from app.models.institution import Institution
 from app.models.user import User
+from app.workers import analysis as analysis_worker
+from app.workers import embeddings as embedding_worker
 from app.workers.queue import ANALYSIS_QUEUE, INGESTION_QUEUE, get_queue, get_redis
 from tests.unit.api.corpus import COPIED, OWN_TEXT, REPOSITORY_TEXT, thesis
+from tests.unit.api.test_semantic_analysis import SAME_MEANING, SOURCE_EN, TRANSLATED_SW
+from tests.unit.fakes import FakeEmbedder
 
 pytestmark = pytest.mark.integration
 PASSWORD = "nenosiri-la-majaribio"
@@ -67,6 +72,15 @@ def work(queue_name: str) -> None:
     SimpleWorker([get_queue(queue_name)], connection=get_redis()).work(burst=True)
 
 
+@pytest.fixture(autouse=True)
+def fake_model(monkeypatch: pytest.MonkeyPatch) -> FakeEmbedder:
+    """RQ's SimpleWorker runs jobs in this process, so the jobs pick up the fake model."""
+    fake = FakeEmbedder(SAME_MEANING, model_name=get_settings().embedding_model)
+    monkeypatch.setattr(analysis_worker, "get_embedder", lambda _settings: fake)
+    monkeypatch.setattr(embedding_worker, "get_embedder", lambda _settings: fake)
+    return fake
+
+
 def test_copied_passage_is_detected_end_to_end(emails: tuple[str, str]) -> None:
     client = TestClient(create_app())
     admin, lecturer = (login(client, e) for e in emails)
@@ -100,4 +114,37 @@ def test_copied_passage_is_detected_end_to_end(emails: tuple[str, str]) -> None:
     page = client.get(f"/analyses/{done['id']}/matches", headers=lecturer).json()
     assert page["total"] >= 1
     assert {m["source_ref"] for m in page["items"]} == {source["id"]}
-    assert all(COPIED in m["source_text"] for m in page["items"])
+    assert all(COPIED.rstrip(".") in m["source_text"] for m in page["items"])
+
+
+def test_translation_is_found_through_pgvector(emails: tuple[str, str]) -> None:
+    client = TestClient(create_app())
+    admin, lecturer = (login(client, e) for e in emails)
+    source = client.post(
+        "/repository/documents",
+        files={"file": ("source.docx", thesis(SOURCE_EN))},
+        headers=admin,
+    ).json()
+    submission = client.post(
+        "/documents",
+        files={"file": ("mpya.docx", thesis([OWN_TEXT[0], *TRANSLATED_SW, OWN_TEXT[1]]))},
+        headers=lecturer,
+    ).json()
+    work(INGESTION_QUEUE)  # ingestion, then the embedding job it queues for the repository doc
+
+    with get_session_factory()() as session:
+        embedded = session.scalar(
+            select(func.count())
+            .select_from(SentenceEmbedding)
+            .where(SentenceEmbedding.document_id == uuid.UUID(source["id"]))
+        )
+    assert embedded == len(SOURCE_EN)
+
+    analysis = client.post(f"/documents/{submission['id']}/analyses", headers=lecturer).json()
+    work(ANALYSIS_QUEUE)
+    done = client.get(f"/analyses/{analysis['id']}", headers=lecturer).json()
+    assert done["status"] == "completed", done["error"]
+    page = client.get(f"/analyses/{analysis['id']}/matches", headers=lecturer).json()
+    assert [m["match_type"] for m in page["items"]] == ["translation"]
+    # The two source sentences are separate paragraphs, merged into one passage across the break.
+    assert page["items"][0]["source_text"].split() == " ".join(SOURCE_EN[:2]).split()

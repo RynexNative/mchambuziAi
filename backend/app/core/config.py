@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # Embeddings
     embedding_model: str
     embedding_device: str
+    # Hugging Face commit to pin; empty uses the newest one. Either way the exact revision used
+    # is recorded in each analysis.
+    embedding_revision: str = ""
 
     # LLM
     llm_provider: Literal["anthropic", "ollama"]
@@ -75,6 +78,7 @@ class Settings(BaseSettings):
     shingle_size: int = Field(gt=0)
     semantic_candidate_threshold: float = Field(ge=0.0, le=1.0)
     semantic_top_k: int = Field(gt=0)
+    semantic_min_words: int = Field(gt=0)  # shorter sentences (headings, labels) are skipped
     min_match_words: int = Field(gt=0)
 
     # Auth

@@ -109,3 +109,38 @@ tuyaandike kwenye ripoti ya matokeo (au tuambie ikiwa hutaki jina lako litajwe).
 - Script ya benchmark itatumia `kiswahili_iliyokaguliwa` ikiwa imejazwa, vinginevyo
   `kiswahili_rasimu`, na itaruka jozi zenye `hali = ikataliwe`. Haitaanza kupima mpaka kila mstari
   uwe na `hali` tofauti na `inasubiri`.
+
+---
+
+## Kazi ya pili: sentensi zilizoandikwa upya (paraphrase)
+
+Faili: **`paraphrases.csv`** (mistari 60).
+
+Mwanafunzi anaweza kuchukua sentensi ya mtu mwingine na kuiandika upya kwa maneno yake, bila kubadilisha
+maana. Tunataka mfumo ugundue hili. Ili kuupima, tunahitaji sentensi asili na toleo lake lililoandikwa
+upya. Matoleo hayo yameandikwa na AI, kwa hiyo yanahitaji ukaguzi wako.
+
+Kagua mistari yenye `lugha` = `sw` (30). Mistari ya Kiingereza ina `hali` = `sawa` tayari, lakini
+ukiona tatizo andika kwenye `maoni`.
+
+| Safu | Maana | Je, unabadilisha? |
+|---|---|---|
+| `id` | Namba ya mstari (r001 hadi r060) | Hapana |
+| `chanzo_id` | Jozi ya `jozi_za_sentensi.csv` ambayo sentensi asili imetoka | Hapana |
+| `lugha` | `en` au `sw` | Hapana |
+| `asili` | Sentensi asili | Hapana |
+| `paraphrase_rasimu` | Toleo lililoandikwa upya na AI | Hapana |
+| `paraphrase_iliyokaguliwa` | Toleo sahihi | **Ndiyo**, ukirekebisha tu |
+| `hali` | `inasubiri`, `sawa`, `imerekebishwa` au `ina_tatizo` | **Ndiyo** |
+| `maoni` | Maelezo yako | Ukipenda |
+
+Toleo zuri lililoandikwa upya:
+
+1. **Lina maana ile ile** na sentensi asili. Halijaongeza wala kupunguza taarifa muhimu (namba,
+   mahali, nani alifanya nini).
+2. **Limebadilisha maneno na muundo** kwa kiasi kikubwa, kama mwanafunzi anayejaribu kuficha kwamba
+   amenakili. Lisiwe nakala yenye neno moja tu lililobadilika.
+3. **Ni Kiswahili sanifu na cha kawaida** katika maandishi ya kitaaluma.
+
+Ikiwa toleo ni sahihi, weka `hali` = `sawa`. Ukilirekebisha, andika toleo sahihi kwenye
+`paraphrase_iliyokaguliwa` na weka `hali` = `imerekebishwa`.

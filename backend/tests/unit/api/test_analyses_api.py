@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.models.analysis import Analysis
 from app.workers.analysis import GENERIC_ERROR, run_analysis
 from tests.unit.api.corpus import COPIED, OWN_TEXT, REFERENCE, REPOSITORY_TEXT, ingest, thesis
+from tests.unit.fakes import FakeEmbedder
 
 ADMIN = "admin@example.ac.tz"
 LECTURER = "mhadhiri@example.ac.tz"
@@ -34,7 +35,7 @@ def analyse(client, headers, db: sessionmaker[Session], document_id: str) -> dic
     response = client.post(f"/documents/{document_id}/analyses", headers=headers)
     assert response.status_code == 201, response.text
     with db() as session:
-        run_analysis(session, uuid.UUID(response.json()["id"]))
+        run_analysis(session, uuid.UUID(response.json()["id"]), FakeEmbedder)
     return response.json()
 
 
@@ -68,7 +69,7 @@ def test_copied_passage_is_found(
     assert client.get(f"/analyses/{analysis['id']}/matches", headers=headers).status_code == 409
 
     with db() as session:
-        run_analysis(session, uuid.UUID(analysis["id"]))
+        run_analysis(session, uuid.UUID(analysis["id"]), FakeEmbedder)
     done = client.get(f"/analyses/{analysis['id']}", headers=headers).json()
     assert done["status"] == "completed"
     assert done["progress"] == 100
@@ -79,6 +80,7 @@ def test_copied_passage_is_found(
     assert found
     chunks = client.get(f"/documents/{document_id}/chunks", headers=headers).json()["items"]
     chunk_text = {c["id"]: c["text"] for c in chunks}
+    document_text = client.get(f"/documents/{document_id}/text", headers=headers).json()["text"]
     for match in found:
         assert match["source_type"] == "repository"
         assert match["source_ref"] == source_id
@@ -87,10 +89,11 @@ def test_copied_passage_is_found(
         assert match["verdict"] == "unverified"
         assert 0 < match["similarity"] <= 1
         assert COPIED in chunk_text[match["chunk_id"]]
-        assert COPIED in match["source_text"]
+        assert match["source_text"] == COPIED.rstrip(".")  # the copied words, not the chunk
+        assert document_text[match["start_char"] : match["end_char"]] == COPIED.rstrip(".")
 
     with db() as session:  # re-running the job replaces matches
-        run_analysis(session, uuid.UUID(analysis["id"]))
+        run_analysis(session, uuid.UUID(analysis["id"]), FakeEmbedder)
     assert len(matches(client, headers, analysis["id"])) == len(found)
 
 
@@ -134,7 +137,7 @@ def test_repository_scope(client, make_user, login, db, api_settings) -> None:
         analysis = session.get_one(Analysis, uuid.UUID(started["id"]))
         analysis.config_snapshot = {**analysis.config_snapshot, "repository_scope": "all"}
         session.commit()
-        run_analysis(session, analysis.id)
+        run_analysis(session, analysis.id, FakeEmbedder)
     assert matches(client, headers, started["id"])
 
 
@@ -165,7 +168,7 @@ def test_failures_get_a_generic_message(client, make_user, login, db, api_settin
         analysis = session.get_one(Analysis, uuid.UUID(started["id"]))
         analysis.config_snapshot = {}  # unusable snapshot
         session.commit()
-        run_analysis(session, analysis.id)
+        run_analysis(session, analysis.id, FakeEmbedder)
     failed = client.get(f"/analyses/{started['id']}", headers=headers).json()
     assert failed["status"] == "failed"
     assert failed["error"] == GENERIC_ERROR

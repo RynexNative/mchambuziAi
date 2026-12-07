@@ -60,7 +60,11 @@ export interface Chunk {
 export interface Match {
   id: UUID;
   analysis_id: UUID;
+  /** Suspect chunk where the passage starts. */
   chunk_id: UUID;
+  /** Matched passage in the submitted document's extracted text. */
+  start_char: number;
+  end_char: number;
   source_type: SourceType;
   source_ref: string;
   source_title: string | null;

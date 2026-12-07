@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.analyses import get_analysis_enqueuer
 from app.api.documents import get_ingestion_enqueuer
+from app.api.repository import get_embedding_enqueuer
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.security import hash_password
@@ -51,11 +52,17 @@ def queued_analyses() -> list[uuid.UUID]:
 
 
 @pytest.fixture
+def queued_embeddings() -> list[uuid.UUID]:
+    return []
+
+
+@pytest.fixture
 def client(
     api_settings: Settings,
     db: sessionmaker[Session],
     queued: list[uuid.UUID],
     queued_analyses: list[uuid.UUID],
+    queued_embeddings: list[uuid.UUID],
 ) -> TestClient:
     app = create_app(api_settings)
 
@@ -67,6 +74,7 @@ def client(
     app.dependency_overrides[get_session] = session
     app.dependency_overrides[get_ingestion_enqueuer] = lambda: queued.append
     app.dependency_overrides[get_analysis_enqueuer] = lambda: queued_analyses.append
+    app.dependency_overrides[get_embedding_enqueuer] = lambda: queued_embeddings.append
     return TestClient(app)
 
 
