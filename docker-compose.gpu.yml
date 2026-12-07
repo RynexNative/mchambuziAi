@@ -1,0 +1,12 @@
+# NVIDIA GPU for the local LLM. Needs the NVIDIA driver and nvidia-container-toolkit on the host.
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ollama up -d
+# Embeddings (LaBSE) stay on CPU: the worker image ships CPU-only torch, and they are fast there.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -6,10 +6,13 @@ always get identical vectors.
 """
 
 import hashlib
+import json
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
+from app.llm.base import LLMError
 from app.models.embedding import EMBEDDING_DIMENSION
 
 
@@ -49,3 +52,34 @@ def _random(key: str) -> list[float]:
 def _unit(vector: list[float]) -> list[float]:
     norm = math.sqrt(sum(x * x for x in vector))
     return [x / norm for x in vector]
+
+
+class FakeLLM:
+    """Answers with `respond(system, user)`; a dict is sent as JSON, a str as is.
+
+    `fail=True` behaves like an unreachable provider. Every call is recorded.
+    """
+
+    provider = "fake"
+    model = "fake-llm-1"
+
+    def __init__(
+        self,
+        respond: Callable[[str, str], dict[str, Any] | str] | None = None,
+        *,
+        fail: bool = False,
+        provider: str = "fake",
+        model: str = "fake-llm-1",
+    ) -> None:
+        self.provider = provider
+        self.model = model
+        self._respond = respond or (lambda _s, _u: {})
+        self._fail = fail
+        self.calls: list[tuple[str, str]] = []
+
+    def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> str:
+        self.calls.append((system, user))
+        if self._fail:
+            raise LLMError("fake provider is down")
+        answer = self._respond(system, user)
+        return answer if isinstance(answer, str) else json.dumps(answer)

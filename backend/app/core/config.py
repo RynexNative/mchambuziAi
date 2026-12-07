@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     llm_escalation_model: str
     anthropic_api_key: SecretStr = SecretStr("")
     ollama_base_url: str
+    # Thinking effort for Claude (ignored by Ollama). Verification is a short classification task.
+    llm_effort: Literal["low", "medium", "high"] = "low"
+    explanation_language: Literal["en", "sw"] = "en"  # language of LLM explanations in reports
 
     # Uploads and ingestion limits
     max_upload_mb: int = Field(gt=0)
@@ -63,12 +66,20 @@ class Settings(BaseSettings):
     chunk_stride_sentences: int = Field(gt=0)
     chunk_max_words: int = Field(gt=0)
 
-    # External sources
+    # External sources (ADR 0006). Every source is optional: a missing key, an error or a rate
+    # limit only skips that source, never the analysis.
+    external_sources_enabled: bool = True
     openalex_mailto: str = ""
-    core_api_key: SecretStr = SecretStr("")
+    openalex_api_key: SecretStr = SecretStr("")  # free; without it OpenAlex allows very little
+    core_api_key: SecretStr = SecretStr("")  # without it CORE gives abstracts but no full text
     semantic_scholar_api_key: SecretStr = SecretStr("")
     web_search_provider: str = "none"
     web_search_api_key: SecretStr = SecretStr("")
+    external_query_passages: int = Field(default=6, ge=0)  # passages turned into search queries
+    external_results_per_query: int = Field(default=5, gt=0)
+    external_max_records: int = Field(default=40, gt=0)  # works compared per analysis
+    external_cache_days: int = Field(default=30, gt=0)
+    external_timeout_seconds: float = Field(default=20.0, gt=0)
 
     # Comparison repository: "institution" compares a document only with its own institution's
     # repository; "all" uses every institution's (needs data-sharing agreements).

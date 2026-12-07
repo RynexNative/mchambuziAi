@@ -28,7 +28,7 @@ from app.workers import embeddings as embedding_worker
 from app.workers.queue import ANALYSIS_QUEUE, INGESTION_QUEUE, get_queue, get_redis
 from tests.unit.api.corpus import COPIED, OWN_TEXT, REPOSITORY_TEXT, thesis
 from tests.unit.api.test_semantic_analysis import SAME_MEANING, SOURCE_EN, TRANSLATED_SW
-from tests.unit.fakes import FakeEmbedder
+from tests.unit.fakes import FakeEmbedder, FakeLLM
 
 pytestmark = pytest.mark.integration
 PASSWORD = "nenosiri-la-majaribio"
@@ -78,6 +78,12 @@ def fake_model(monkeypatch: pytest.MonkeyPatch) -> FakeEmbedder:
     fake = FakeEmbedder(SAME_MEANING, model_name=get_settings().embedding_model)
     monkeypatch.setattr(analysis_worker, "get_embedder", lambda _settings: fake)
     monkeypatch.setattr(embedding_worker, "get_embedder", lambda _settings: fake)
+    # No network in tests: no external sources, and an LLM that is "down" (matches stay
+    # unverified, as on a server without an LLM).
+    monkeypatch.setattr(analysis_worker, "build_sources", lambda _settings: [])
+    settings = get_settings()
+    down = FakeLLM(fail=True, provider=settings.llm_provider, model=settings.llm_model)
+    monkeypatch.setattr(analysis_worker, "get_llm", lambda _settings: down)
     return fake
 
 
@@ -148,3 +154,38 @@ def test_translation_is_found_through_pgvector(emails: tuple[str, str]) -> None:
     assert [m["match_type"] for m in page["items"]] == ["translation"]
     # The two source sentences are separate paragraphs, merged into one passage across the break.
     assert page["items"][0]["source_text"].split() == " ".join(SOURCE_EN[:2]).split()
+
+
+def test_external_cache_round_trip_in_postgres() -> None:
+    from datetime import UTC, datetime
+
+    from app.domain.enums import SourceType
+    from app.models.external_cache import ExternalCache
+    from app.sources.base import SourceRecord
+    from app.sources.search import search_sources
+
+    class OneWork:
+        source_type = SourceType.CROSSREF
+        calls = 0
+
+        def search(self, query: str, limit: int) -> list[SourceRecord]:
+            self.calls += 1
+            return [SourceRecord(SourceType.CROSSREF, "10.1/pg", "Kichwa", None, "Muhtasari.")]
+
+    source, query = OneWork(), f"integration {uuid.uuid4().hex}"
+    with get_session_factory()() as session:
+        for _ in range(2):
+            found = search_sources(
+                session,
+                [source],
+                [query],
+                per_query=3,
+                max_records=5,
+                cache_days=1,
+                now=datetime.now(UTC),
+            )
+            session.commit()
+        assert source.calls == 1  # second search answered from the JSONB cache
+        assert [r.title for r in found.records] == ["Kichwa"]
+        session.execute(delete(ExternalCache).where(ExternalCache.query == query))
+        session.commit()

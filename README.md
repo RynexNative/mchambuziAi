@@ -56,6 +56,21 @@ After changing `SHINGLE_SIZE`, `MIN_MATCH_WORDS` or `EMBEDDING_MODEL`, rebuild b
 
 Upload only synthetic or permission-cleared documents while testing.
 
+### LLM and external sources (Phase 4)
+
+The LLM writes search queries for OpenAlex, Crossref and CORE and gives each paraphrase or
+translation match a verdict and a short explanation (ADR 0006). Choose the provider in `.env`:
+
+- `LLM_PROVIDER=anthropic` with `ANTHROPIC_API_KEY` (Claude).
+- `LLM_PROVIDER=ollama` with a local model; nothing leaves the server. Either
+  `docker compose --profile ollama up -d` (the image is several GB because of GPU libraries), or
+  Ollama installed on the host and `OLLAMA_BASE_URL=http://host.docker.internal:11434`.
+  Then `ollama pull <LLM_MODEL>`.
+
+If the LLM or a source is unavailable, analyses still complete: matches stay `unverified`, and
+`config_snapshot.external_result` / `verification_result` say what happened. OpenAlex needs a
+free `OPENALEX_API_KEY` for regular use; CORE gives full text only with `CORE_API_KEY`.
+
 ## Local development
 
 Requirements: [uv](https://docs.astral.sh/uv/), Node.js 22+, Docker.
@@ -81,8 +96,10 @@ backend/
     ingestion/  extract (PDF/DOCX), OCR, language, structure, chunking: pure functions
     detection/  fingerprints, exact and semantic matching, merging into passages: pure functions
     embeddings/ embedding model interface and the local sentence-transformers model
+    llm/        LLM interface (Anthropic, Ollama), verification and query prompts (versioned)
+    sources/    OpenAlex, Crossref and CORE connectors, cached search
     storage/    file storage interface (local folder now)
-    workers/    RQ queues, worker entrypoint, ingestion, embedding and analysis jobs, repository indexes
+    workers/    RQ queues, worker entrypoint, ingestion, embedding and analysis jobs (external sources, verification)
   alembic/      database migrations
   tests/        unit/ (no services needed), integration/ (PostgreSQL)
 frontend/

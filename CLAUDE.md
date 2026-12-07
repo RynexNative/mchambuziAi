@@ -165,7 +165,7 @@ different models.
 |---|---|---|
 | **Default (cloud)** | `claude-haiku-5-5` | Fast and cheap; verifies candidate matches |
 | Escalation (cloud) | `claude-sonnet-5-5` | Hard or ambiguous cases only |
-| Local / offline | An open model served through Ollama (Qwen or Llama family) | Privacy-sensitive deployments |
+| **Local / offline (configured default)** | `gemma3:27b` through Ollama on a GPU (ADR 0006; not yet measured, compare with `qwen3:32b`, `aya-expanse:32b`). `qwen2.5:3b` measured unusable | Privacy-sensitive deployments; real tests |
 
 LLM rules:
 - Send **only** the suspect passage and the candidate source passage. Never send the full document.
@@ -183,9 +183,9 @@ Tesseract with `eng+swa`. Use OCR only when a page has little or no extractable 
 
 | Source | What we get | Key needed |
 |---|---|---|
-| OpenAlex | Metadata + abstracts (often as an inverted index, which must be rebuilt) | No (send `mailto` for the polite pool) |
+| OpenAlex | Metadata + abstracts (often as an inverted index, which must be rebuilt) | Free API key (`OPENALEX_API_KEY`). Without it only a tiny shared daily budget (measured 2026-12-07) |
 | Crossref | Metadata, DOIs, some abstracts | No |
-| CORE | **Open-access full text** | Yes (free API key) |
+| CORE | **Open-access full text** | Free API key for full text; without it abstracts only |
 | Semantic Scholar | Metadata, abstracts | Optional |
 | Web search | Pages from the general web | Yes, provider behind an interface (configurable) |
 
@@ -214,10 +214,10 @@ chanzo/
 │   │   ├── api/                  # routers: auth, documents, analyses, reports, repository
 │   │   ├── workers/              # job definitions, pipeline orchestration
 │   │   ├── ingestion/            # extract.py, ocr.py, language.py, structure.py, chunking.py
-│   │   ├── detection/            # fingerprint.py, exact.py, semantic.py, merge.py, scoring.py
-│   │   ├── sources/              # base.py, openalex.py, crossref.py, core.py, websearch.py
+│   │   ├── detection/            # fingerprint.py, exact.py, semantic.py, external.py, merge.py, scoring.py
+│   │   ├── sources/              # base.py, openalex.py, crossref.py, core.py, search.py (cache), websearch.py
 │   │   ├── embeddings/           # base.py (interface), local.py (sentence-transformers: LaBSE, BGE-M3)
-│   │   ├── llm/                  # base.py (interface), anthropic.py, ollama.py, verify.py, prompts/
+│   │   ├── llm/                  # base.py (interface), anthropic.py, ollama.py, verify.py, queries.py, prompts/
 │   │   ├── storage/              # base.py, local.py, s3.py
 │   │   └── reports/              # builder.py, pdf.py, templates/
 │   └── tests/
@@ -366,24 +366,36 @@ DB_HOST_PORT / REDIS_HOST_PORT / API_HOST_PORT / FRONTEND_HOST_PORT   # change i
 LOG_LEVEL=INFO
 CORS_ORIGINS=["http://localhost:3000"]
 VITE_API_URL=http://localhost:8000
+VITE_CONTACT_EMAIL=                 # landing page "Request a demo"; the form is hidden when empty
 
 EMBEDDING_MODEL=sentence-transformers/LaBSE
 EMBEDDING_DEVICE=cpu
 EMBEDDING_REVISION=                 # optional Hugging Face commit to pin; the loaded one is recorded per analysis
 
-LLM_PROVIDER=anthropic              # anthropic | ollama
-LLM_MODEL=claude-haiku-5-5
-LLM_ESCALATION_MODEL=claude-sonnet-5-5
+LLM_PROVIDER=ollama                 # ollama | anthropic
+LLM_MODEL=gemma3:27b                # Anthropic: claude-haiku-5-5
+LLM_ESCALATION_MODEL=claude-sonnet-5-5   # not used yet
 ANTHROPIC_API_KEY=
+# Ollama in Docker (`--profile ollama`): http://ollama:11434. Ollama on the host:
+# http://host.docker.internal:11434
 OLLAMA_BASE_URL=http://ollama:11434
+LLM_EFFORT=low                      # Claude thinking effort (ignored by Ollama)
+EXPLANATION_LANGUAGE=en             # en | sw: language of LLM explanations
 
 OCR_LANGUAGES=eng+swa
 
-OPENALEX_MAILTO=
-CORE_API_KEY=
+EXTERNAL_SOURCES_ENABLED=true       # OpenAlex + Crossref + CORE; a failing source is skipped
+OPENALEX_MAILTO=                    # optional contact email (Crossref/OpenAlex polite pool)
+OPENALEX_API_KEY=                   # free at openalex.org; without it OpenAlex allows very little
+CORE_API_KEY=                       # free at core.ac.uk; without it CORE gives abstracts only
 SEMANTIC_SCHOLAR_API_KEY=
 WEB_SEARCH_PROVIDER=none
 WEB_SEARCH_API_KEY=
+EXTERNAL_QUERY_PASSAGES=6           # passages the LLM turns into search queries
+EXTERNAL_RESULTS_PER_QUERY=5
+EXTERNAL_MAX_RECORDS=40             # external works compared per analysis
+EXTERNAL_CACHE_DAYS=30
+EXTERNAL_TIMEOUT_SECONDS=20
 
 REPOSITORY_SCOPE=institution       # institution | all (all needs data-sharing agreements)
 ANALYSIS_TIMEOUT_SECONDS=3600

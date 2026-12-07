@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.models.analysis import Analysis
 from app.workers.analysis import GENERIC_ERROR, run_analysis
 from tests.unit.api.corpus import COPIED, OWN_TEXT, REFERENCE, REPOSITORY_TEXT, ingest, thesis
-from tests.unit.fakes import FakeEmbedder
+from tests.unit.fakes import FakeEmbedder, FakeLLM
 
 ADMIN = "admin@example.ac.tz"
 LECTURER = "mhadhiri@example.ac.tz"
@@ -92,9 +92,11 @@ def test_copied_passage_is_found(
         assert match["source_text"] == COPIED.rstrip(".")  # the copied words, not the chunk
         assert document_text[match["start_char"] : match["end_char"]] == COPIED.rstrip(".")
 
+    llm = FakeLLM(provider=api_settings.llm_provider, model=api_settings.llm_model)
     with db() as session:  # re-running the job replaces matches
-        run_analysis(session, uuid.UUID(analysis["id"]), FakeEmbedder)
+        run_analysis(session, uuid.UUID(analysis["id"]), FakeEmbedder, lambda: llm)
     assert len(matches(client, headers, analysis["id"])) == len(found)
+    assert llm.calls == []  # exact copies are never sent to the LLM
 
 
 def test_clean_document_and_cited_references_give_no_matches(

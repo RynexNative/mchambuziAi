@@ -1,8 +1,10 @@
 """Analysis job: compare one document with the comparison repository.
 
-Stages: exact (winnowed shingles, ADR 0004), semantic (sentence embeddings, ADR 0005), then
-merging matches into passages. The job reads its settings from the analysis' `config_snapshot`,
-so what is stored is exactly what was used. It adds the embedding model's exact revision.
+Stages: exact (winnowed shingles, ADR 0004), semantic (sentence embeddings, ADR 0005),
+external sources (ADR 0006), merging matches into passages, then LLM verification of semantic
+passages (ADR 0006). The job reads its
+settings from the analysis' `config_snapshot`, so what is stored is exactly what was used. It
+adds the embedding model's exact revision and how verification went.
 """
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -28,17 +30,28 @@ from app.detection.exact import (
 )
 from app.detection.fingerprint import FingerprintConfig, fingerprints
 from app.detection.merge import Candidate, merge_candidates
-from app.detection.semantic import semantic_candidates
+from app.detection.semantic import SemanticUnit, semantic_candidates
 from app.domain.enums import AnalysisStatus, MatchType, SourceType, Verdict
 from app.embeddings import Embedder, get_embedder
+from app.llm import LLM, get_llm
+from app.llm.verify import Verification
 from app.models.analysis import Analysis
 from app.models.chunk import Chunk
 from app.models.document import Document
 from app.models.embedding import SentenceEmbedding
 from app.models.fingerprint import ChunkFingerprint
 from app.models.match import Match
+from app.sources.base import Source, SourceRecord
+from app.sources.search import build_sources
 from app.workers.embeddings import check_dimension, document_units, nearest
+from app.workers.external import ExternalRun, external_snapshot, find_external
 from app.workers.fingerprints import fingerprint_config
+from app.workers.verification import (
+    LLMFactory,
+    connect_llm,
+    verification_snapshot,
+    verify_passages,
+)
 
 logger = logging.getLogger(__name__)
 DETECTION_VERSION = 2  # bump when detection logic changes in a way that changes results
@@ -47,6 +60,7 @@ QUERY_BATCH = 5000  # keeps every IN (...) list well under PostgreSQL's paramete
 EMBED_BATCH = 64  # sentences per progress step
 
 EmbedderFactory = Callable[[], Embedder]
+SourcesFactory = Callable[[], Sequence[Source]]
 
 
 def config_snapshot(settings: Settings) -> dict[str, Any]:
@@ -76,6 +90,8 @@ def config_snapshot(settings: Settings) -> dict[str, Any]:
             "min_words": settings.semantic_min_words,
             "max_words": settings.chunk_max_words,
         },
+        "external": external_snapshot(settings),
+        "verification": verification_snapshot(settings),
     }
 
 
@@ -83,16 +99,30 @@ def analyse_document(analysis_id: str) -> None:
     """RQ job entry point."""
     settings = get_settings()
     with get_session_factory()() as session:
-        run_analysis(session, uuid.UUID(analysis_id), lambda: get_embedder(settings))
+        run_analysis(
+            session,
+            uuid.UUID(analysis_id),
+            lambda: get_embedder(settings),
+            lambda: get_llm(settings),
+            lambda: build_sources(settings),
+        )
 
 
-def run_analysis(session: Session, analysis_id: uuid.UUID, embedder: EmbedderFactory) -> None:
+def run_analysis(
+    session: Session,
+    analysis_id: uuid.UUID,
+    embedder: EmbedderFactory,
+    llm: LLMFactory | None = None,
+    sources: SourcesFactory | None = None,
+) -> None:
+    """Run one analysis. Without `llm`, semantic passages stay unverified; without `sources`,
+    external sources are not searched."""
     analysis = session.get(Analysis, analysis_id)
     if analysis is None:
         logger.warning("analysis %s no longer exists", analysis_id)
         return
     try:
-        _run(session, analysis, embedder)
+        _run(session, analysis, embedder, llm, sources)
     except Exception:
         logger.exception("analysis %s failed", analysis_id)
         session.rollback()
@@ -102,7 +132,13 @@ def run_analysis(session: Session, analysis_id: uuid.UUID, embedder: EmbedderFac
         session.commit()
 
 
-def _run(session: Session, analysis: Analysis, embedder_factory: EmbedderFactory) -> None:
+def _run(
+    session: Session,
+    analysis: Analysis,
+    embedder_factory: EmbedderFactory,
+    llm_factory: LLMFactory | None,
+    sources_factory: SourcesFactory | None,
+) -> None:
     snapshot = analysis.config_snapshot
     document = session.get_one(Document, analysis.document_id)
     in_scope = _repository_filter(document, snapshot["repository_scope"])
@@ -137,7 +173,7 @@ def _run(session: Session, analysis: Analysis, embedder_factory: EmbedderFactory
     vectors: list[list[float]] = []
     for start in range(0, len(units), EMBED_BATCH):
         vectors.extend(embedder.embed([u.text for u in units[start : start + EMBED_BATCH]]))
-        _progress(session, analysis, "semantic", 20 + 60 * len(vectors) // max(len(units), 1))
+        _progress(session, analysis, "semantic", 20 + 40 * len(vectors) // max(len(units), 1))
     in_semantic_scope = in_scope & (SentenceEmbedding.embedding_model == embedder.model_name)
     neighbours = nearest(session, vectors, embedder.model_name, in_scope, semantic["top_k"])
     exact_spans: dict[str, list[tuple[int, int]]] = defaultdict(list)
@@ -147,13 +183,34 @@ def _run(session: Session, analysis: Analysis, embedder_factory: EmbedderFactory
         units, neighbours, semantic["candidate_threshold"], exact_spans
     )
 
-    _progress(session, analysis, "merging", 90)
-    source_ids = {uuid.UUID(c.source_id) for c in candidates}
-    texts = _texts(session, source_ids | {document.id})
-    passages = merge_candidates(
-        candidates, texts[document.id], {str(k): v for k, v in texts.items()}
+    verification = snapshot.get("verification")  # analyses from before Phase 4 have none
+    llm = connect_llm(llm_factory, verification)
+
+    _progress(session, analysis, "external", 60)
+    external = _external(
+        session, analysis, document, units, vectors, embedder, llm, sources_factory
     )
-    _save_matches(session, analysis, passages, texts)
+    candidates += external.candidates
+
+    _progress(session, analysis, "merging", 80)
+    repository_ids = {
+        uuid.UUID(c.source_id) for c in candidates if c.source_id not in external.records
+    }
+    texts = _texts(session, repository_ids | {document.id})
+    source_texts = {str(k): v for k, v in texts.items()}
+    source_texts.update({key: record.text for key, record in external.records.items()})
+    passages = merge_candidates(candidates, texts[document.id], source_texts)
+
+    _progress(session, analysis, "verification", 82)
+    run = verify_passages(
+        passages,
+        texts[document.id],
+        source_texts,
+        verification or {},
+        llm,
+        lambda done, total: _progress(session, analysis, "verification", 82 + 17 * done // total),
+    )
+    _save_matches(session, analysis, passages, source_texts, external.records, run.results)
 
     analysis.config_snapshot = {
         **snapshot,
@@ -167,6 +224,13 @@ def _run(session: Session, analysis: Analysis, embedder_factory: EmbedderFactory
         "repository_documents_semantic": _count_documents(
             session, SentenceEmbedding.document_id, in_semantic_scope
         ),
+        "external_result": external.report,
+        "verification_result": {
+            "status": run.status,
+            "verified": len(run.results),
+            "attempted": run.attempted,
+            "invalid_output": run.invalid,
+        },
     }
     analysis.status = AnalysisStatus.COMPLETED
     analysis.progress = 100
@@ -180,6 +244,38 @@ def _run(session: Session, analysis: Analysis, embedder_factory: EmbedderFactory
         len(exact),
         len(candidates),
         len(passages),
+    )
+
+
+def _external(
+    session: Session,
+    analysis: Analysis,
+    document: Document,
+    units: Sequence[SemanticUnit],
+    vectors: Sequence[Sequence[float]],
+    embedder: Embedder,
+    llm: LLM | None,
+    sources_factory: SourcesFactory | None,
+) -> ExternalRun:
+    snapshot = analysis.config_snapshot
+    settings = snapshot.get("external")
+    if settings is None or sources_factory is None:
+        return ExternalRun()
+    return find_external(
+        session,
+        document,
+        units,
+        vectors,
+        snapshot=settings,
+        exact=snapshot["exact"],
+        semantic=snapshot["semantic"],
+        embedder=embedder,
+        llm=llm,
+        sources=sources_factory(),
+        now=datetime.now(UTC),
+        progress=lambda done, total: _progress(
+            session, analysis, "external", 60 + 20 * done // total
+        ),
     )
 
 
@@ -257,19 +353,27 @@ def _save_matches(
     session: Session,
     analysis: Analysis,
     passages: Sequence[Candidate],
-    texts: dict[uuid.UUID, str],
+    source_texts: Mapping[str, str],
+    external: Mapping[str, SourceRecord],
+    verdicts: dict[int, Verification],
 ) -> None:
     """Replace earlier matches of this analysis, so a re-run job is safe."""
     session.execute(delete(Match).where(Match.analysis_id == analysis.id))
-    document_ids = {uuid.UUID(p.source_id) for p in passages}
+    document_ids = {uuid.UUID(p.source_id) for p in passages if p.source_id not in external}
     titles: dict[uuid.UUID, str] = dict(
         session.execute(
             select(Document.id, Document.title).where(Document.id.in_(document_ids))
         ).all()  # a list of rows: dict() on the Result itself would treat it as a mapping
     )
     rows = []
-    for passage in passages:
-        source_id = uuid.UUID(passage.source_id)
+    for index, passage in enumerate(passages):
+        verified = verdicts.get(index)
+        record = external.get(passage.source_id)
+        if record is not None:
+            source_type, source_ref, title = record.source_type, record.ref, record.title
+        else:
+            source_type, source_ref = SourceType.REPOSITORY, passage.source_id
+            title = titles.get(uuid.UUID(passage.source_id))
         rows.append(
             {
                 "id": uuid.uuid4(),
@@ -277,14 +381,19 @@ def _save_matches(
                 "chunk_id": passage.chunk_id,
                 "start_char": passage.start,
                 "end_char": passage.end,
-                "source_type": SourceType.REPOSITORY,
-                "source_ref": passage.source_id,
-                "source_title": titles.get(source_id),
-                "source_text": texts[source_id][passage.source_start : passage.source_end],
+                "source_type": source_type,
+                "source_ref": source_ref,
+                "source_title": title,
+                "source_text": source_texts[passage.source_id][
+                    passage.source_start : passage.source_end
+                ],
                 "match_type": passage.match_type,
                 "similarity": passage.similarity,
-                # LLM verification arrives in Phase 4; until then a human reviewer decides.
-                "verdict": Verdict.UNVERIFIED,
+                # Exact copies, invalid LLM output and an unavailable LLM stay unverified:
+                # a human reviewer decides.
+                "verdict": Verdict(verified.verdict) if verified else Verdict.UNVERIFIED,
+                "confidence": verified.confidence if verified else None,
+                "explanation": verified.explanation if verified else None,
                 "excluded_by_user": False,
             }
         )

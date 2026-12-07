@@ -24,6 +24,9 @@ dependencies = [
     "torch>=2.5", # sentence-transformers runtime; CPU-only build (see tool.uv.sources)
     "huggingface-hub>=0.26", # resolves the embedding model to an exact, recorded revision
     "pgvector>=0.3", # SQLAlchemy vector column type for the semantic index
+    "numpy>=2.1", # in-memory nearest neighbours against external works (already a torch dependency)
+    "anthropic>=2.17.0", # Claude API client (LLM_PROVIDER=anthropic)
+    "httpx2>=2.18.0", # HTTP for Ollama and external sources (also used by anthropic)
 ]
 
 [dependency-groups]
@@ -31,7 +34,6 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "pytest>=8.3",
-    "httpx2>=2.18.0",
 ]
 
 [tool.uv]

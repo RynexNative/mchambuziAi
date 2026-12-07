@@ -5,6 +5,8 @@ x-backend: &backend
   image: chanzo-backend:dev # built once, shared by migrate / api / worker
   build: ./backend
   env_file: .env
+  extra_hosts:
+    - "host.docker.internal:host-gateway" # reach an LLM server running on the host
   volumes:
     - uploads:/data/uploads
     - models:/data/models # embedding model weights (about 1.9 GB for LaBSE), downloaded once
@@ -72,12 +74,43 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Local LLM (LLM_PROVIDER=ollama): `docker compose --profile ollama up -d`. With an NVIDIA
+  # GPU add `-f docker-compose.gpu.yml` (README). The image carries GPU libraries (several GB);
+  # on a small CPU-only machine run Ollama on the host instead.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # One-shot: downloads LLM_MODEL into the ollama volume (skipped quickly once present).
+  # Analyses started before it finishes still complete; their matches stay "unverified".
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${LLM_MODEL}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
   frontend:
     image: chanzo-frontend:dev
     build:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL}
+        VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
     depends_on:
       api:
         condition: service_healthy
@@ -88,3 +121,4 @@ volumes:
   pgdata:
   uploads:
   models:
+  ollama:
