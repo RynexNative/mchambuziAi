@@ -14,8 +14,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import ColumnElement, func, or_, select, true
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, SessionDep, SettingsDep
+from app.core.config import Settings
 from app.domain.enums import DocumentStatus, MimeType, UserRole
 from app.models.chunk import Chunk
 from app.models.document import Document
@@ -125,7 +127,7 @@ def get_visible_document(
 VisibleDocument = Annotated[Document, Depends(get_visible_document)]
 
 
-def _require_extracted(document: Document) -> None:
+def require_extracted(document: Document) -> None:
     if document.status is not DocumentStatus.EXTRACTED:
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"Text is not available (status: {document.status.value})"
@@ -135,16 +137,18 @@ def _require_extracted(document: Document) -> None:
 # --- Endpoints -------------------------------------------------------------------------------
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
-def upload_document(
-    session: SessionDep,
-    settings: SettingsDep,
-    user: CurrentUser,
-    storage: StorageDep,
-    enqueue: EnqueueDep,
-    file: Annotated[UploadFile, File(description="PDF or DOCX")],
-    title: Annotated[str | None, Form(max_length=MAX_TITLE_LENGTH)] = None,
-) -> DocumentRead:
+def store_upload(
+    session: Session,
+    settings: Settings,
+    user: User,
+    storage: Storage,
+    enqueue: Enqueue,
+    file: UploadFile,
+    title: str | None,
+    *,
+    in_repository: bool,
+) -> Document:
+    """Validate and save an upload, then queue its ingestion. Shared with the repository API."""
     data = read_limited(file, settings.max_upload_mb * 1024 * 1024)
     if not data:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The file is empty.")
@@ -164,7 +168,7 @@ def upload_document(
         mime_type=mime,
         uploaded_by=user.id,
         institution_id=user.institution_id,
-        in_repository=False,  # privacy rule: only an admin action adds it to the corpus
+        in_repository=in_repository,  # privacy rule: True only through the admin repository API
         status=DocumentStatus.UPLOADED,
         storage_key=key,
     )
@@ -183,6 +187,23 @@ def upload_document(
         document.status = DocumentStatus.FAILED
         document.error = "The document was saved but could not be queued. Try again later."
         session.commit()
+    return document
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+def upload_document(
+    session: SessionDep,
+    settings: SettingsDep,
+    user: CurrentUser,
+    storage: StorageDep,
+    enqueue: EnqueueDep,
+    file: Annotated[UploadFile, File(description="PDF or DOCX")],
+    title: Annotated[str | None, Form(max_length=MAX_TITLE_LENGTH)] = None,
+) -> DocumentRead:
+    """Upload a document to check. It never enters the comparison repository."""
+    document = store_upload(
+        session, settings, user, storage, enqueue, file, title, in_repository=False
+    )
     return DocumentRead.model_validate(document)
 
 
@@ -210,14 +231,14 @@ def get_document(document: VisibleDocument) -> DocumentRead:
 
 @router.get("/{document_id}/text")
 def get_document_text(session: SessionDep, document: VisibleDocument) -> DocumentText:
-    _require_extracted(document)
+    require_extracted(document)
     text = session.scalar(select(Document.extracted_text).where(Document.id == document.id))
     return DocumentText(document_id=document.id, text=text or "")
 
 
 @router.get("/{document_id}/sections")
 def list_sections(session: SessionDep, document: VisibleDocument) -> list[SectionRead]:
-    _require_extracted(document)
+    require_extracted(document)
     sections = session.scalars(
         select(Section).where(Section.document_id == document.id).order_by(Section.start_char)
     )
@@ -231,7 +252,7 @@ def list_chunks(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> ChunkPage:
-    _require_extracted(document)
+    require_extracted(document)
     where = Chunk.document_id == document.id
     total = session.scalar(select(func.count()).select_from(Chunk).where(where)) or 0
     chunks = session.scalars(

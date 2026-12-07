@@ -66,6 +66,7 @@ export interface Match {
   source_title: string | null;
   source_text: string;
   match_type: MatchType;
+  /** 0..1. Exact: share of the chunk's words in copied runs. Semantic: cosine. */
   similarity: number;
   verdict: Verdict;
   confidence: number | null;

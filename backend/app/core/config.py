@@ -6,9 +6,9 @@ from configuration, never from code (CLAUDE.md sections 6 and 11).
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     max_pages: int = Field(gt=0)
     max_docx_uncompressed_mb: int = Field(gt=0)
     ingestion_timeout_seconds: int = Field(gt=0)
+    analysis_timeout_seconds: int = Field(gt=0)
 
     # OCR
     ocr_languages: str
@@ -66,10 +67,12 @@ class Settings(BaseSettings):
     web_search_provider: str = "none"
     web_search_api_key: SecretStr = SecretStr("")
 
-    # Detection thresholds
+    # Comparison repository: "institution" compares a document only with its own institution's
+    # repository; "all" uses every institution's (needs data-sharing agreements).
+    repository_scope: Literal["institution", "all"] = "institution"
+
+    # Detection thresholds (exact match: winnowed word shingles, ADR 0004)
     shingle_size: int = Field(gt=0)
-    minhash_permutations: int = Field(gt=0)
-    exact_jaccard_threshold: float = Field(ge=0.0, le=1.0)
     semantic_candidate_threshold: float = Field(ge=0.0, le=1.0)
     semantic_top_k: int = Field(gt=0)
     min_match_words: int = Field(gt=0)
@@ -77,6 +80,12 @@ class Settings(BaseSettings):
     # Auth
     jwt_secret: SecretStr = SecretStr("")
     jwt_expire_minutes: int = Field(default=480, gt=0)
+
+    @model_validator(mode="after")
+    def _match_words_cover_a_shingle(self) -> Self:
+        if self.min_match_words < self.shingle_size:
+            raise ValueError("MIN_MATCH_WORDS must be at least SHINGLE_SIZE")
+        return self
 
 
 @lru_cache

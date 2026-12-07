@@ -6,11 +6,12 @@ import logging
 import uuid
 from functools import lru_cache
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.db import get_session_factory
+from app.detection.fingerprint import FingerprintConfig
 from app.domain.enums import DocumentStatus
 from app.ingestion.chunking import ChunkingConfig
 from app.ingestion.extract import ExtractionError, ExtractionLimits, OcrFunc
@@ -20,6 +21,7 @@ from app.models.chunk import Chunk
 from app.models.document import Document
 from app.models.section import Section
 from app.storage import get_storage
+from app.workers.fingerprints import fingerprint_config, index_document
 
 logger = logging.getLogger(__name__)
 GENERIC_ERROR = "Text extraction failed. Try another copy of the file, or contact an admin."
@@ -83,7 +85,7 @@ def run_ingestion(
         session.rollback()
         _fail(session, document, GENERIC_ERROR)
         return
-    save_result(session, document, result)
+    save_result(session, document, result, fingerprint_config(settings))
     logger.info(
         "ingested document %s: %d chunks, %d OCR pages",
         document_id,
@@ -92,8 +94,14 @@ def run_ingestion(
     )
 
 
-def save_result(session: Session, document: Document, result: IngestionResult) -> None:
-    """Replace any earlier sections and chunks, so re-running the job is safe."""
+def save_result(
+    session: Session, document: Document, result: IngestionResult, fingerprint: FingerprintConfig
+) -> None:
+    """Replace any earlier sections and chunks, so re-running the job is safe.
+
+    Deleting the old chunks also drops their fingerprints (cascade). A repository document is
+    indexed again in the same transaction, so the index never points at missing chunks.
+    """
     session.execute(delete(Chunk).where(Chunk.document_id == document.id))
     session.execute(delete(Section).where(Section.document_id == document.id))
     session.add_all(
@@ -125,6 +133,10 @@ def save_result(session: Session, document: Document, result: IngestionResult) -
     document.ocr_page_count = len(result.extracted.ocr_pages)
     document.status = DocumentStatus.EXTRACTED
     document.error = None
+    session.flush()
+    # Read the flag from the database: an admin may have added the document during the job.
+    if session.scalar(select(Document.in_repository).where(Document.id == document.id)):
+        index_document(session, document.id, fingerprint)
     session.commit()
 
 

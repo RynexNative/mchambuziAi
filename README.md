@@ -33,6 +33,22 @@ curl -s localhost:8000/documents -H "Authorization: Bearer $TOKEN" -F file=@pape
 curl -s localhost:8000/documents/<id>/chunks -H "Authorization: Bearer $TOKEN"
 ```
 
+### Comparison repository and an analysis
+
+Admins add past theses to the comparison repository. Ordinary uploads never enter it.
+
+```bash
+# admin: a past thesis straight into the repository (or POST /repository/documents/<id>)
+curl -s localhost:8000/repository/documents -H "Authorization: Bearer $TOKEN" -F file=@old-thesis.pdf
+# anyone: analyse an extracted document, then read its matches
+curl -s -X POST localhost:8000/documents/<id>/analyses -H "Authorization: Bearer $TOKEN"
+curl -s localhost:8000/analyses/<analysis-id> -H "Authorization: Bearer $TOKEN"
+curl -s localhost:8000/analyses/<analysis-id>/matches -H "Authorization: Bearer $TOKEN"
+```
+
+After changing `SHINGLE_SIZE` or `MIN_MATCH_WORDS`, rebuild the index:
+`docker compose exec api python -m app.cli reindex-repository`.
+
 Upload only synthetic or permission-cleared documents while testing.
 
 ## Local development
@@ -56,10 +72,11 @@ backend/
     domain/     shared vocabulary (enums) used by models and schemas
     models/     SQLAlchemy models, one file per table
     schemas/    Pydantic data contracts, one file per contract
-    api/        HTTP routers, one file per feature (auth, documents, health)
+    api/        HTTP routers, one file per feature (auth, documents, repository, analyses, health)
     ingestion/  extract (PDF/DOCX), OCR, language, structure, chunking: pure functions
+    detection/  fingerprints (winnowed shingles) and exact matching: pure functions
     storage/    file storage interface (local folder now)
-    workers/    RQ queues, worker entrypoint, ingestion job
+    workers/    RQ queues, worker entrypoint, ingestion and analysis jobs, repository index
   alembic/      database migrations
   tests/        unit/ (no services needed), integration/ (PostgreSQL)
 frontend/
@@ -67,5 +84,6 @@ frontend/
   src/components/ UI components
   src/lib/        config and helpers
   src/types/      TypeScript mirror of the data contracts
+eval/             embedding benchmark, experiments, (later) the detection eval set
 docs/decisions/   ADRs
 ```

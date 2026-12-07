@@ -1,4 +1,4 @@
-"""Response wrappers for document text and paginated chunks (not CLAUDE.md contracts)."""
+"""Response wrappers for document text and paginated lists (not CLAUDE.md contracts)."""
 
 from uuid import UUID
 
@@ -6,6 +6,7 @@ from pydantic import NonNegativeInt
 
 from app.schemas.base import ContractModel
 from app.schemas.chunk import ChunkRead
+from app.schemas.match import MatchRead
 
 
 class DocumentText(ContractModel):
@@ -18,3 +19,10 @@ class ChunkPage(ContractModel):
     offset: NonNegativeInt
     limit: NonNegativeInt
     items: list[ChunkRead]
+
+
+class MatchPage(ContractModel):
+    total: NonNegativeInt
+    offset: NonNegativeInt
+    limit: NonNegativeInt
+    items: list[MatchRead]

@@ -10,7 +10,7 @@ def test_builds_from_valid_values(settings: Settings) -> None:
     assert settings.shingle_size == 5
 
 
-@pytest.mark.parametrize("field", ["embedding_model", "llm_model", "exact_jaccard_threshold"])
+@pytest.mark.parametrize("field", ["embedding_model", "llm_model", "min_match_words"])
 def test_model_names_and_thresholds_have_no_code_defaults(
     field: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

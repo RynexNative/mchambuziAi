@@ -87,7 +87,7 @@ Upload (PDF / DOCX)
    │
    ▼
 [4] Detection (three layers, run in parallel)
-    ├─ 4a Exact / near-exact match: word 5-gram shingles + MinHash/LSH (winnowing)
+    ├─ 4a Exact / near-exact match: word 5-gram shingles + winnowing index (ADR 0004)
     ├─ 4b Semantic + cross-lingual match: multilingual embeddings + pgvector similarity search
     └─ 4c External sources: LLM-generated search queries → OpenAlex / Crossref / CORE / web search
    │
@@ -113,7 +113,7 @@ Upload (PDF / DOCX)
 | Text extraction | Parsing | No |
 | OCR for scanned theses | Tesseract | Yes (classic ML) |
 | Section / citation detection | Rules first, LLM fallback for unclear cases | Partly |
-| Exact match | MinHash / shingling | No |
+| Exact match | Shingling + winnowing | No |
 | Paraphrase detection | Multilingual embeddings | **Yes** |
 | Cross-lingual (EN ↔ SW) | Multilingual embeddings | **Yes** |
 | Building search queries for external sources | LLM | **Yes** |
@@ -134,7 +134,7 @@ Upload (PDF / DOCX)
 | File storage | Local volume for MVP, S3-compatible (MinIO) later, behind a storage interface |
 | PDF / DOCX extraction | PyMuPDF, python-docx |
 | OCR | Tesseract (`eng`, `swa` traineddata) via pytesseract |
-| Fingerprinting | `datasketch` (MinHash, LSH) |
+| Fingerprinting | Own winnowing code + PostgreSQL index (ADR 0004; MinHash measured and rejected) |
 | Embeddings runtime | `sentence-transformers` (or FlagEmbedding for BGE-M3) |
 | LLM clients | Anthropic SDK; Ollama HTTP API for local models |
 | Frontend | React + Vite (SPA, served by Nginx) + TypeScript + Tailwind CSS + shadcn/ui |
@@ -214,7 +214,7 @@ chanzo/
 │   │   ├── api/                  # routers: auth, documents, analyses, reports, repository
 │   │   ├── workers/              # job definitions, pipeline orchestration
 │   │   ├── ingestion/            # extract.py, ocr.py, language.py, structure.py, chunking.py
-│   │   ├── detection/            # fingerprint.py, semantic.py, merge.py, scoring.py
+│   │   ├── detection/            # fingerprint.py, exact.py, semantic.py, merge.py, scoring.py
 │   │   ├── sources/              # base.py, openalex.py, crossref.py, core.py, websearch.py
 │   │   ├── embeddings/           # base.py (interface), bge_m3.py, labse.py
 │   │   ├── llm/                  # base.py (interface), anthropic.py, ollama.py, verify.py, prompts/
@@ -282,7 +282,7 @@ class Match:
     source_title: str | None
     source_text: str               # the matching source passage
     match_type: Literal["exact", "paraphrase", "translation"]
-    similarity: float              # 0..1 (Jaccard for exact, cosine for semantic)
+    similarity: float              # 0..1 (exact: share of the chunk's words in copied runs; semantic: cosine)
     verdict: Literal["plagiarism", "common_academic_phrase", "properly_cited", "false_match", "unverified"]
     confidence: float | None
     explanation: str | None
@@ -337,14 +337,16 @@ GET    /documents/{id}/chunks             paginated (?offset=&limit=)
 
 POST   /documents/{id}/analyses           start analysis -> Analysis (queued)
 GET    /analyses/{id}                     status + progress
+GET    /analyses/{id}/matches             paginated matches in document order (?offset=&limit=)
 GET    /analyses/{id}/report              Report JSON
 GET    /analyses/{id}/report.pdf          PDF export
 PATCH  /analyses/{id}/matches/{match_id}  exclude / include a match
 POST   /analyses/{id}/exclude-source      exclude every match from one source, then recompute score
 
-POST   /repository/documents              (admin) add document to comparison corpus
+POST   /repository/documents              (admin) upload a document straight into the comparison corpus
+POST   /repository/documents/{id}         (admin) add an already uploaded document to the corpus
 GET    /repository/documents              (admin)
-DELETE /repository/documents/{id}         (admin)
+DELETE /repository/documents/{id}         (admin) remove from the corpus (the document itself stays)
 ```
 
 ---
@@ -380,10 +382,11 @@ SEMANTIC_SCHOLAR_API_KEY=
 WEB_SEARCH_PROVIDER=none
 WEB_SEARCH_API_KEY=
 
+REPOSITORY_SCOPE=institution       # institution | all (all needs data-sharing agreements)
+ANALYSIS_TIMEOUT_SECONDS=3600
+
 # Detection thresholds (tune with the eval set)
-SHINGLE_SIZE=5
-MINHASH_PERMUTATIONS=128
-EXACT_JACCARD_THRESHOLD=0.5
+SHINGLE_SIZE=5                      # exact match: copies of MIN_MATCH_WORDS+ words are always found
 SEMANTIC_CANDIDATE_THRESHOLD=0.70
 SEMANTIC_TOP_K=5
 MIN_MATCH_WORDS=8
@@ -401,13 +404,13 @@ Never commit real secrets. Keep `.env.example` up to date.
 |---|---|---|
 | **0. Setup** | Repo, Docker Compose (api, worker, db+pgvector, redis, frontend), CI lint/test, contracts in code, **embedding benchmark** (BGE-M3 vs LaBSE on ~100 EN↔SW academic sentence pairs) | `docker compose up` works; benchmark result written to `docs/decisions/` |
 | **1. Ingestion** | Upload → extract → OCR fallback → sections → chunks in DB | Upload a PDF/DOCX and see chunks with offsets and exclusions |
-| **2. Exact match** | Shingling + MinHash LSH against the local repository; repository admin endpoints | Copy-pasted passages from a repository doc are detected |
+| **2. Exact match** | Shingling + winnowing against the local repository; repository admin endpoints | Copy-pasted passages from a repository doc are detected |
 | **3. Semantic + cross-lingual** | Embeddings, pgvector HNSW search, merging matches into passages | Paraphrased and translated passages are detected |
 | **4. External + LLM** | Source connectors with caching, LLM query generation, LLM verification with JSON validation | Matches carry verdicts, explanations and source links |
 | **5. Report** | Scoring, report viewer with highlights, source exclusion, PDF export | A lecturer can read, adjust and export a report |
 | **6. Evaluation + demo** | Run the eval set, tune thresholds, fix bugs, prepare the demo script | Metrics table in `eval/results.md`; clean demo |
 
-**Current phase: Phase 2 (Exact match).** Phase 0 done 2026-12-06. Phase 1 done 2026-12-07. Update this line as the project moves forward.
+**Current phase: Phase 3 (Semantic + cross-lingual).** Phase 0 done 2026-12-06. Phase 1 done 2026-12-07. Phase 2 done 2026-12-07. Update this line as the project moves forward.
 
 ---
 

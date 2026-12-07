@@ -1,0 +1,171 @@
+import uuid
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.models.analysis import Analysis
+from app.workers.analysis import GENERIC_ERROR, run_analysis
+from tests.unit.api.corpus import COPIED, OWN_TEXT, REFERENCE, REPOSITORY_TEXT, ingest, thesis
+
+ADMIN = "admin@example.ac.tz"
+LECTURER = "mhadhiri@example.ac.tz"
+
+
+def add_repository_document(client, headers, db, settings, paragraphs=REPOSITORY_TEXT) -> str:
+    response = client.post(
+        "/repository/documents",
+        files={"file": ("zamani.docx", thesis(paragraphs))},
+        data={"title": "Tasnifu ya Zamani"},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    ingest(db, settings, response.json()["id"])
+    return response.json()["id"]
+
+
+def submit(client, headers, db, settings, paragraphs) -> str:
+    response = client.post(
+        "/documents", files={"file": ("mpya.docx", thesis(paragraphs))}, headers=headers
+    )
+    ingest(db, settings, response.json()["id"])
+    return response.json()["id"]
+
+
+def analyse(client, headers, db: sessionmaker[Session], document_id: str) -> dict:
+    response = client.post(f"/documents/{document_id}/analyses", headers=headers)
+    assert response.status_code == 201, response.text
+    with db() as session:
+        run_analysis(session, uuid.UUID(response.json()["id"]))
+    return response.json()
+
+
+def matches(client, headers, analysis_id: str) -> list[dict]:
+    response = client.get(f"/analyses/{analysis_id}/matches?limit=500", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()["items"]
+
+
+def test_copied_passage_is_found(
+    client, make_user, login, db, api_settings, queued_analyses
+) -> None:
+    make_user(ADMIN, role="admin")
+    make_user(LECTURER)
+    source_id = add_repository_document(client, login(ADMIN), db, api_settings)
+    headers = login(LECTURER)
+    document_id = submit(client, headers, db, api_settings, [OWN_TEXT[0], COPIED, OWN_TEXT[1]])
+
+    started = client.post(f"/documents/{document_id}/analyses", headers=headers)
+    assert started.status_code == 201, started.text
+    analysis = started.json()
+    assert analysis["status"] == "queued"
+    assert queued_analyses == [uuid.UUID(analysis["id"])]
+    assert analysis["config_snapshot"]["exact"] == {
+        "method": "winnowing",
+        "shingle_size": 5,
+        "min_match_words": 8,
+        "winnow_window": 4,
+        "scheme": "k5-m8-v1",
+    }
+    assert client.get(f"/analyses/{analysis['id']}/matches", headers=headers).status_code == 409
+
+    with db() as session:
+        run_analysis(session, uuid.UUID(analysis["id"]))
+    done = client.get(f"/analyses/{analysis['id']}", headers=headers).json()
+    assert done["status"] == "completed"
+    assert done["progress"] == 100
+    assert done["completed_at"] is not None
+    assert done["config_snapshot"]["repository_documents"] == 1
+
+    found = matches(client, headers, analysis["id"])
+    assert found
+    chunks = client.get(f"/documents/{document_id}/chunks", headers=headers).json()["items"]
+    chunk_text = {c["id"]: c["text"] for c in chunks}
+    for match in found:
+        assert match["source_type"] == "repository"
+        assert match["source_ref"] == source_id
+        assert match["source_title"] == "Tasnifu ya Zamani"
+        assert match["match_type"] == "exact"
+        assert match["verdict"] == "unverified"
+        assert 0 < match["similarity"] <= 1
+        assert COPIED in chunk_text[match["chunk_id"]]
+        assert COPIED in match["source_text"]
+
+    with db() as session:  # re-running the job replaces matches
+        run_analysis(session, uuid.UUID(analysis["id"]))
+    assert len(matches(client, headers, analysis["id"])) == len(found)
+
+
+def test_clean_document_and_cited_references_give_no_matches(
+    client, make_user, login, db, api_settings
+) -> None:
+    make_user(ADMIN, role="admin")
+    make_user(LECTURER)
+    add_repository_document(client, login(ADMIN), db, api_settings)
+    headers = login(LECTURER)
+    # Same reference list as the repository document, but references are excluded.
+    document_id = submit(client, headers, db, api_settings, OWN_TEXT)
+    analysis = analyse(client, headers, db, document_id)
+    assert matches(client, headers, analysis["id"]) == []
+    assert REFERENCE  # shared by both documents
+
+
+def test_a_repository_document_does_not_match_itself(
+    client, make_user, login, db, api_settings
+) -> None:
+    make_user(ADMIN, role="admin")
+    headers = login(ADMIN)
+    source_id = add_repository_document(client, headers, db, api_settings)
+    analysis = analyse(client, headers, db, source_id)
+    assert matches(client, headers, analysis["id"]) == []
+
+
+def test_repository_scope(client, make_user, login, db, api_settings) -> None:
+    make_user("admin@udom.ac.tz", role="admin", institution="UDOM")
+    make_user(LECTURER)  # UDSM
+    add_repository_document(client, login("admin@udom.ac.tz"), db, api_settings)
+    headers = login(LECTURER)
+    document_id = submit(client, headers, db, api_settings, [COPIED, *OWN_TEXT])
+
+    own_institution = analyse(client, headers, db, document_id)
+    assert own_institution["config_snapshot"]["repository_scope"] == "institution"
+    assert matches(client, headers, own_institution["id"]) == []
+
+    started = client.post(f"/documents/{document_id}/analyses", headers=headers).json()
+    with db() as session:
+        analysis = session.get_one(Analysis, uuid.UUID(started["id"]))
+        analysis.config_snapshot = {**analysis.config_snapshot, "repository_scope": "all"}
+        session.commit()
+        run_analysis(session, analysis.id)
+    assert matches(client, headers, started["id"])
+
+
+def test_analysis_access_and_preconditions(client, make_user, login, db, api_settings) -> None:
+    make_user(LECTURER)
+    make_user("mwingine@example.ac.tz")
+    headers = login(LECTURER)
+    pending = client.post(
+        "/documents", files={"file": ("a.docx", thesis(OWN_TEXT))}, headers=headers
+    ).json()
+    assert client.post(f"/documents/{pending['id']}/analyses", headers=headers).status_code == 409
+
+    ingest(db, api_settings, pending["id"])
+    analysis = analyse(client, headers, db, pending["id"])
+    other = login("mwingine@example.ac.tz")
+    assert client.get(f"/analyses/{analysis['id']}", headers=other).status_code == 404
+    assert client.get(f"/analyses/{analysis['id']}/matches", headers=other).status_code == 404
+    assert client.post(f"/documents/{pending['id']}/analyses", headers=other).status_code == 404
+    assert client.get(f"/analyses/{uuid.uuid4()}", headers=headers).status_code == 404
+
+
+def test_failures_get_a_generic_message(client, make_user, login, db, api_settings) -> None:
+    make_user(LECTURER)
+    headers = login(LECTURER)
+    document_id = submit(client, headers, db, api_settings, OWN_TEXT)
+    started = client.post(f"/documents/{document_id}/analyses", headers=headers).json()
+    with db() as session:
+        analysis = session.get_one(Analysis, uuid.UUID(started["id"]))
+        analysis.config_snapshot = {}  # unusable snapshot
+        session.commit()
+        run_analysis(session, analysis.id)
+    failed = client.get(f"/analyses/{started['id']}", headers=headers).json()
+    assert failed["status"] == "failed"
+    assert failed["error"] == GENERIC_ERROR

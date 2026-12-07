@@ -16,7 +16,7 @@ class MatchRead(ContractModel):
     source_title: str | None
     source_text: str  # the matching source passage
     match_type: MatchType
-    similarity: UnitInterval  # Jaccard for exact, cosine for semantic
+    similarity: UnitInterval  # exact: share of the chunk's words in copied runs; semantic: cosine
     verdict: Verdict
     confidence: UnitInterval | None
     explanation: str | None
