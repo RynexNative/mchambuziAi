@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Similarity report: {{ report.title }}</title>
+  <link rel="stylesheet" href="report.css">
+</head>
+<body>
+  <div class="disclaimer-footer">{{ report.disclaimer }}</div>
+
+  <header>
+    <p class="eyebrow">Similarity report</p>
+    <h1>{{ report.title }}</h1>
+    <p class="meta">
+      {{ report.filename }} · analysed {{ report.analysed_at }} · exported {{ report.generated_at }}
+    </p>
+    <p class="disclaimer">{{ report.disclaimer }}</p>
+  </header>
+
+  <section class="summary">
+    <div class="score">
+      <span class="score-value">{{ "%.1f"|format(report.similarity_percent) }}%</span>
+      <span class="score-label">similarity</span>
+    </div>
+    <div class="score-detail">
+      <p>
+        {{ "{:,}".format(report.matched_words) }} of {{ "{:,}".format(report.total_words) }} counted
+        words are in passages that match a source. References, the title page and properly quoted,
+        cited passages are not counted.
+      </p>
+      {% if report.excluded_by_reviewer %}
+      <p class="adjusted">
+        Adjusted by the reviewer: {{ report.excluded_by_reviewer }} match(es) excluded.
+      </p>
+      {% endif %}
+      <table class="by-type">
+        {% for label, percent in report.by_type %}
+        <tr><td>{{ label }}</td><td class="num">{{ "%.1f"|format(percent) }}%</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    {% if report.sources %}
+    <table class="sources">
+      <thead>
+        <tr><th>#</th><th>Source</th><th>Type</th><th class="num">Words</th><th class="num">Share</th></tr>
+      </thead>
+      <tbody>
+        {% for source in report.sources %}
+        <tr>
+          <td class="ref">[{{ source.number }}]</td>
+          <td>
+            {{ source.label }}
+            {% if source.link %}<br><a href="{{ source.link }}">{{ source.link }}</a>{% endif %}
+          </td>
+          <td>{{ source.kind }}</td>
+          <td class="num">{{ "{:,}".format(source.matched_words) }}</td>
+          <td class="num">{{ "%.1f"|format(source.percent) }}%</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>No similar passages were found in the sources that were checked.</p>
+    {% endif %}
+  </section>
+
+  {% if report.passages %}
+  <section>
+    <h2>Matched passages</h2>
+    {% for passage in report.passages %}
+    <article class="passage">
+      <p class="passage-meta">
+        <span class="ref">[{{ passage.source_number }}]</span>
+        {{ passage.match_type }} · similarity {{ passage.similarity_percent }}% · {{ passage.verdict }}
+      </p>
+      <div class="pair">
+        <div class="side submitted">
+          <p class="side-label">Submitted document</p>
+          <p>{{ passage.submitted_text }}</p>
+        </div>
+        <div class="side source">
+          <p class="side-label">Source [{{ passage.source_number }}]</p>
+          <p>{{ passage.source_text }}</p>
+        </div>
+      </div>
+      {% if passage.explanation %}
+      <p class="explanation"><strong>AI explanation (review it yourself):</strong> {{ passage.explanation }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="coverage">
+    <h2>What was checked</h2>
+    <ul>
+      {% for line in report.coverage %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+    <h3>Settings</h3>
+    <ul class="settings">
+      {% for line in report.settings %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+  </section>
+</body>
+</html>

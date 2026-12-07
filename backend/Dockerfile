@@ -19,8 +19,10 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-ins
 
 FROM base AS runtime
 # OCR for scanned PDFs (CLAUDE.md section 6): English + Kiswahili language data.
+# Pango + fonts: WeasyPrint renders the PDF report.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-swa \
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --create-home --uid 1000 chanzo \
     && mkdir -p /data/uploads /data/models && chown chanzo /data/uploads /data/models

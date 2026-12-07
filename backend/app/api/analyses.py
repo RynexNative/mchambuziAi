@@ -1,17 +1,19 @@
 """Start an analysis of a document, follow its progress and read its matches.
 
 Anyone who can see a document can analyse it. Analyses run as background jobs, never inside a
-request (they take minutes once semantic matching arrives in Phase 3).
+request (they take minutes). Completed analyses expose their matches and the scored report, which
+the reviewer can adjust by excluding matches or whole sources.
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func, select, update
 
 from app.api.deps import CurrentUser, SessionDep, SettingsDep
 from app.api.documents import Enqueue, VisibleDocument, require_extracted, visible_documents
@@ -20,9 +22,13 @@ from app.models.analysis import Analysis
 from app.models.chunk import Chunk
 from app.models.document import Document
 from app.models.match import Match
+from app.reports.builder import build_report
+from app.reports.export import export_pdf
 from app.schemas.analysis import AnalysisRead
 from app.schemas.match import MatchRead
 from app.schemas.page import MatchPage
+from app.schemas.report import Report
+from app.schemas.review import MatchUpdate, SourceExclusion
 from app.workers.analysis import config_snapshot
 
 logger = logging.getLogger(__name__)
@@ -94,19 +100,27 @@ def get_analysis(analysis: VisibleAnalysis) -> AnalysisRead:
     return AnalysisRead.model_validate(analysis)
 
 
-@router.get("/analyses/{analysis_id}/matches")
-def list_matches(
-    session: SessionDep,
-    analysis: VisibleAnalysis,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=500)] = 100,
-) -> MatchPage:
-    """Matches in document order. The scored report arrives in Phase 5."""
+def get_completed_analysis(analysis: VisibleAnalysis) -> Analysis:
+    """Matches and reports exist only once the analysis job has finished."""
     if analysis.status is not AnalysisStatus.COMPLETED:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            f"Matches are not available (status: {analysis.status.value})",
+            f"Results are not available (status: {analysis.status.value})",
         )
+    return analysis
+
+
+CompletedAnalysis = Annotated[Analysis, Depends(get_completed_analysis)]
+
+
+@router.get("/analyses/{analysis_id}/matches")
+def list_matches(
+    session: SessionDep,
+    analysis: CompletedAnalysis,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> MatchPage:
+    """Every match in document order, including those the report leaves out."""
     where = Match.analysis_id == analysis.id
     total = session.scalar(select(func.count()).select_from(Match).where(where)) or 0
     matches = session.scalars(
@@ -123,3 +137,57 @@ def list_matches(
         limit=limit,
         items=[MatchRead.model_validate(m) for m in matches],
     )
+
+
+@router.get("/analyses/{analysis_id}/report")
+def get_report(session: SessionDep, analysis: CompletedAnalysis) -> Report:
+    return build_report(session, analysis)
+
+
+@router.get(
+    "/analyses/{analysis_id}/report.pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def get_report_pdf(session: SessionDep, analysis: CompletedAnalysis) -> Response:
+    pdf, filename = export_pdf(session, analysis, datetime.now(UTC))
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.patch("/analyses/{analysis_id}/matches/{match_id}")
+def update_match(
+    session: SessionDep, analysis: CompletedAnalysis, match_id: uuid.UUID, body: MatchUpdate
+) -> MatchRead:
+    """Leave one match out of the score, or put it back."""
+    match = session.scalar(
+        select(Match).where(Match.id == match_id, Match.analysis_id == analysis.id)
+    )
+    if match is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Match not found")
+    match.excluded_by_user = body.excluded_by_user
+    session.commit()
+    return MatchRead.model_validate(match)
+
+
+@router.post("/analyses/{analysis_id}/exclude-source")
+def exclude_source(
+    session: SessionDep, analysis: CompletedAnalysis, body: SourceExclusion
+) -> Report:
+    """Exclude (or include again) every match from one source, then return the new report."""
+    updated = session.execute(
+        update(Match)
+        .where(
+            Match.analysis_id == analysis.id,
+            Match.source_type == body.source_type,
+            Match.source_ref == body.source_ref,
+        )
+        .values(excluded_by_user=body.excluded)
+    )
+    if not updated.rowcount:  # type: ignore[attr-defined]
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No matches from this source")
+    session.commit()
+    return build_report(session, analysis)

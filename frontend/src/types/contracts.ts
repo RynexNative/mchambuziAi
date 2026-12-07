@@ -108,3 +108,15 @@ export interface Report {
   matches: Match[];
   disclaimer: string;
 }
+
+/** PATCH /analyses/{id}/matches/{match_id} (backend/app/schemas/review.py). */
+export interface MatchUpdate {
+  excluded_by_user: boolean;
+}
+
+/** POST /analyses/{id}/exclude-source; `excluded: false` includes the source again. */
+export interface SourceExclusion {
+  source_type: SourceType;
+  source_ref: string;
+  excluded?: boolean;
+}

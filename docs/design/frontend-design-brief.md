@@ -289,7 +289,7 @@ Stages in order, with suggested user-facing labels (EN / SW drafts, to be review
 ### 6.7 Matches list [NOW: available today, before the Phase 5 report]
 
 `GET /analyses/{id}/matches?offset=&limit=` (limit 1–500, default 100) → `{total, offset, limit, items}`
-in document order. A 409 `Matches are not available (status: …)` means the analysis is not completed.
+in document order. A 409 `Results are not available (status: …)` means the analysis is not completed (same for the report and PDF).
 
 Each match:
 

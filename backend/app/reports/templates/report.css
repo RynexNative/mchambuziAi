@@ -1,0 +1,192 @@
+/* A4, printable in greyscale: match information is in text labels, never colour alone. */
+@page {
+  size: A4;
+  margin: 18mm 16mm 22mm;
+  @bottom-left {
+    content: element(disclaimer);
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font: 8pt "DejaVu Sans", sans-serif;
+    color: #666;
+  }
+}
+
+body {
+  font: 9.5pt/1.45 "DejaVu Sans", sans-serif;
+  color: #1d1b2e;
+}
+
+.disclaimer-footer {
+  position: running(disclaimer);
+  font-size: 8pt;
+  color: #666;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 7.5pt;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #5b3de6;
+}
+
+h1 {
+  margin: 4pt 0 2pt;
+  font-size: 18pt;
+}
+
+h2 {
+  margin: 18pt 0 6pt;
+  font-size: 12pt;
+  border-bottom: 1px solid #ddd;
+  padding-bottom: 3pt;
+}
+
+h3 {
+  font-size: 10pt;
+  margin: 10pt 0 4pt;
+}
+
+.meta {
+  margin: 0;
+  color: #555;
+  font-size: 8.5pt;
+}
+
+.disclaimer {
+  margin: 8pt 0 0;
+  padding: 6pt 8pt;
+  border-left: 3px solid #5b3de6;
+  background: #f3f0fb;
+  font-weight: bold;
+}
+
+.summary {
+  display: flex;
+  gap: 16pt;
+  margin-top: 14pt;
+}
+
+.score {
+  min-width: 90pt;
+  text-align: center;
+  padding: 10pt;
+  border: 1px solid #ccc;
+  border-radius: 6pt;
+}
+
+.score-value {
+  display: block;
+  font-size: 24pt;
+  font-weight: bold;
+}
+
+.score-label {
+  font-size: 8pt;
+  color: #555;
+}
+
+.score-detail p {
+  margin: 0 0 6pt;
+}
+
+.adjusted {
+  font-style: italic;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 3pt 5pt;
+  border-bottom: 1px solid #eee;
+}
+
+th {
+  font-size: 8pt;
+  color: #555;
+}
+
+.by-type {
+  width: auto;
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ref {
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+a {
+  color: #3d3a8c;
+  word-break: break-all;
+  font-size: 8pt;
+}
+
+.passage {
+  margin-bottom: 10pt;
+  break-inside: avoid;
+}
+
+.passage-meta {
+  margin: 0 0 3pt;
+  font-size: 8.5pt;
+}
+
+.pair {
+  display: flex;
+  gap: 8pt;
+}
+
+.side {
+  flex: 1;
+  padding: 5pt 7pt;
+  border: 1px solid #ddd;
+  border-radius: 4pt;
+}
+
+.side.submitted {
+  border-left: 3px solid #1d1b2e;
+}
+
+.side.source {
+  border-left: 3px dashed #1d1b2e;
+}
+
+.side p {
+  margin: 0;
+}
+
+.side-label {
+  font-size: 7.5pt;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #666;
+  margin-bottom: 2pt !important;
+}
+
+.explanation {
+  margin: 4pt 0 0;
+  font-size: 8.5pt;
+  color: #333;
+}
+
+.coverage ul {
+  margin: 0;
+  padding-left: 14pt;
+}
+
+.settings {
+  font-size: 8pt;
+  color: #555;
+}

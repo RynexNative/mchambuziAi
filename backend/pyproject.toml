@@ -27,6 +27,8 @@ dependencies = [
     "numpy>=2.1", # in-memory nearest neighbours against external works (already a torch dependency)
     "anthropic>=2.17.0", # Claude API client (LLM_PROVIDER=anthropic)
     "httpx2>=2.18.0", # HTTP for Ollama and external sources (also used by anthropic)
+    "weasyprint>=66", # PDF report export (HTML + CSS to PDF; needs Pango, see Dockerfile)
+    "jinja2>=3.1", # auto-escaped HTML template for the PDF report
 ]
 
 [dependency-groups]
@@ -75,8 +77,8 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/versions/"]
 
 [[tool.mypy.overrides]]
-# Neither package ships type information.
-module = ["pytesseract", "pymupdf", "docx", "docx.*", "sentence_transformers", "sentence_transformers.*", "pgvector", "pgvector.*"]
+# These packages ship no type information.
+module = ["pytesseract", "pymupdf", "docx", "docx.*", "sentence_transformers", "sentence_transformers.*", "pgvector", "pgvector.*", "weasyprint"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

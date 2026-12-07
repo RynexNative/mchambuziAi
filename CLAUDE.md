@@ -219,7 +219,7 @@ chanzo/
 │   │   ├── embeddings/           # base.py (interface), local.py (sentence-transformers: LaBSE, BGE-M3)
 │   │   ├── llm/                  # base.py (interface), anthropic.py, ollama.py, verify.py, queries.py, prompts/
 │   │   ├── storage/              # base.py, local.py, s3.py
-│   │   └── reports/              # builder.py, pdf.py, templates/
+│   │   └── reports/              # builder.py (score -> Report), pdf_context.py, pdf.py, export.py, templates/
 │   └── tests/
 │       ├── fixtures/             # small synthetic docs ONLY (no real student theses)
 │       └── ...
