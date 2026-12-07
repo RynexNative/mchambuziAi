@@ -1,24 +1,46 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Design tokens. Every colour and font the UI uses is named here, so the palette can be
+ * changed in one place. Values follow the approved landing page mockup.
+ */
+@theme {
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+
+  --color-canvas: #f3f0fb; /* page background */
+  --color-surface: #ffffff; /* panels and cards */
+  --color-tint: #efebfb; /* stat tiles, soft fills */
+
+  --color-brand-300: #b9a8f7;
+  --color-brand-500: #6d4ff0; /* accent words, numbers */
+  --color-brand-600: #5b3de6; /* primary button */
+  --color-brand-700: #4a2fc9;
+  --color-sky-500: #3d7be8; /* end of the brand gradient */
+
+  --color-ink-950: #15132b; /* dark panels, dark buttons */
+  --color-ink-800: #2a2840; /* headings */
+  --color-ink-600: #4b4963; /* body text */
+  --color-ink-400: #7a788f; /* secondary text */
+  --color-line: #e6e2f2; /* hairlines and borders */
+
+  --color-match-sw: #e2f6ee; /* Kiswahili side of a match preview */
+  --color-match-sw-ink: #11684a;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink-600);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
