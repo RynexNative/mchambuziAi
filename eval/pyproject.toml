@@ -1,0 +1,59 @@
+[project]
+name = "chanzo-eval"
+version = "0.1.0"
+description = "Chanzo evaluation scripts: embedding benchmark and (later) the detection eval set."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.1", # similarity matrices and metrics
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+]
+# Only needed to run the benchmark against real models (large download, CPU-only torch).
+models = [
+    "sentence-transformers>=3.3",
+    "huggingface-hub>=0.26",
+    "torch>=2.5",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "SIM", "RUF", "ANN", "PT", "C4", "RET"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["embedding_benchmark", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[[tool.mypy.overrides]]
+# Installed only with the `models` group, so CI type-checks without them.
+module = ["sentence_transformers", "sentence_transformers.*", "huggingface_hub", "huggingface_hub.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

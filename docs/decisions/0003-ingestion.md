@@ -1,0 +1,116 @@
+# ADR 0003: Ingestion (extraction, language, structure, chunking)
+
+- **Status:** accepted
+- **Date:** 2026-12-06
+- **Code:** `backend/app/ingestion/`, `backend/app/workers/ingestion.py`, `backend/app/api/documents.py`
+
+## Context
+
+Phase 1 turns an uploaded PDF or DOCX into text, sections and chunks with character offsets.
+Every later phase depends on it: detection compares chunks, the score counts words in included
+chunks, and the report highlights matches using the offsets. This ADR records the decisions that
+are not obvious from the code.
+
+## Decisions
+
+### 1. One text, one set of offsets
+
+Paragraphs are cleaned (NFC normalisation, soft hyphens removed, hyphenated line breaks joined,
+whitespace collapsed) and joined with `"\n\n"`. The result is stored as `documents.extracted_text`.
+All section and chunk offsets index this string, never the original file.
+
+PDF page numbers and running headers/footers are removed before joining. A line counts as a
+header/footer when it is short (10 words or fewer), sits in the first or last two blocks of a
+page, and repeats (digits ignored) on at least half of the pages (minimum 3).
+
+### 2. OCR only for pages with almost no text
+
+A PDF page with fewer than `OCR_MIN_CHARS_PER_PAGE` extracted characters is rendered at `OCR_DPI`
+and read by Tesseract (`OCR_LANGUAGES=eng+swa`). Tesseract is loaded on first use, so a worker
+without it still handles text PDFs and DOCX. The number of OCR pages is stored on the document.
+
+### 3. Language detection without a model
+
+A sentence is `en` or `sw` by votes from two lists of function words, with a fallback on word
+endings (Kiswahili words almost always end in a vowel). A paragraph or chunk is `mixed` when the
+minority language holds at least 20% of its words. No dependency is added.
+
+Measured on the 600 reviewed pairs from the embedding benchmark (`eval/benchmark/`):
+
+| Test | Correct |
+|---|---|
+| Single sentences (600 EN + 600 SW) | 1200 / 1200 |
+| Paragraphs of one language | 400 / 400 |
+| Mixed EN+SW paragraphs | 200 / 200 |
+
+These sentences are clean academic prose. Real theses have tables, formulas and names, so
+treat this as an upper bound. Text with no evidence (for example a page of numbers) takes the
+document language, or `mixed` if the document has none.
+
+### 4. Structure by rules
+
+- Headings are recognised from EN and SW dictionaries (references/marejeleo, abstract/ikisiri,
+  table of contents/yaliyomo, chapter N/sura ya N, appendix/kiambatisho, and front matter such as
+  declaration/tamko and acknowledgements/shukrani). DOCX heading styles are also used.
+- **Excluded:** title page, table of contents, references and front matter (stored as kind
+  `other` with reason `front_matter`).
+- **Not excluded:** abstract and appendices. Copied appendices (for example questionnaires) are
+  reported, and the reviewer decides.
+- Abstract, TOC and front-matter headings count only before the first chapter. This keeps a
+  "Summary" section in chapter 5 inside the body.
+- Safety caps stop a misread heading from excluding real text: the title page must be at most
+  150 words on page 1, and a front-matter section ends after 600 words.
+- Chapter headings after a references section start body text again. This supports theses with
+  references at the end of every chapter.
+
+LLM fallback for unclear structure (CLAUDE.md section 4) is **not** built yet. It is planned for
+Phase 4, when the LLM client exists.
+
+### 5. Cited quotations
+
+Text inside quotation marks (“…”, "…", ‘…’) is excluded with reason `quoted_and_cited` when a
+citation follows it, such as `(Nyerere, 1967: 12)`, or comes just before it, such as
+`Mbwana (2019) anasema …`. Quotes without a citation stay included.
+
+### 6. Chunking
+
+- Sentences are split with an EN/SW abbreviation list (et al., e.g., Dkt., uk., n.k., initials)
+  and always at paragraph breaks.
+- Windows of `CHUNK_WINDOW_SENTENCES=3` sentences move by `CHUNK_STRIDE_SENTENCES=2`.
+- **`CHUNK_MAX_WORDS=90`.** LaBSE reads at most 256 tokens (ADR 0002). We measured LaBSE tokens
+  per word on the benchmark sentences: EN mean 1.35 and max 2.00; SW mean 1.55, p95 1.92 and max
+  2.57. 90 words × 2.57 = 231 tokens, which leaves room for the special tokens. Windows shrink to
+  stay under the limit, and a single longer sentence is split by words.
+- Excluded sections and cited quotes get their own chunks marked `excluded` with a reason. They
+  are never compared, but the report viewer can still show them.
+
+### 7. Jobs, privacy and access
+
+- Upload saves the file and returns at once. Ingestion runs as an RQ job on the `ingestion`
+  queue, with a timeout of `INGESTION_TIMEOUT_SECONDS`. The job replaces earlier sections and
+  chunks, so it can be re-run safely.
+- File type is decided from the file content (`%PDF-` or a zip with `word/document.xml`), never
+  from the name. Limits: `MAX_UPLOAD_MB`, `MAX_PAGES`, `MAX_DOCX_UNCOMPRESSED_MB` (zip bombs),
+  and password-protected PDFs are refused.
+- Storage keys are generated by the server. The user's filename is only shown, after cleaning.
+- Error messages stored on a document are safe to show. Unexpected errors are logged, and the
+  user sees a generic message.
+- Uploads never enter the comparison repository (`in_repository=false`).
+
+### 8. Authentication arrives in Phase 1
+
+Uploads need an owner, so email + password login (argon2 hashes, HS256 JWT) is built now rather
+than later. Admins create users (`POST /auth/register`). The first admin comes from
+`python -m app.cli create-admin`. Lecturers see their own documents. Admins also see their
+institution's documents, and an admin with no institution sees all documents (single-institution
+install). Another user's document returns 404, not 403.
+
+## Known limits
+
+- Block quotations (indented, no quotation marks) are not detected as quotes.
+- "n.k." at the end of a sentence joins that sentence with the next one. The chunk is still
+  valid, only slightly larger.
+- Headings in PDFs are found by text rules only, so an unusual heading style may be missed. The
+  word caps limit the damage.
+- No real theses were used to test structure detection, only synthetic documents. Phase 6 must
+  check it on permission-cleared documents.

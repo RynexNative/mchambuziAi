@@ -1,0 +1,845 @@
+{
+  "created_at": "2026-12-06T02:27:12Z",
+  "device": "cpu",
+  "dataset": {
+    "path": "eval/benchmark/jozi_za_sentensi.csv",
+    "sha256": "a797baf4f36001d7e8c9fed9f38271237d6977adef44e280fc4662b592271c76",
+    "pairs_used": 600,
+    "rejected": 0,
+    "pending_review": 600
+  },
+  "results": [
+    {
+      "model": {
+        "name": "BAAI/bge-m3",
+        "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+        "dimension": 1024,
+        "load_seconds": 4.5260359719999315
+      },
+      "encode_seconds": 226.379722926,
+      "metrics": {
+        "en_to_sw": {
+          "recall_at_1": 0.9,
+          "recall_at_5": 1.0,
+          "mrr": 0.9444444444444445
+        },
+        "sw_to_en": {
+          "recall_at_1": 0.9,
+          "recall_at_5": 1.0,
+          "mrr": 0.9468055555555555
+        },
+        "positives": {
+          "mean": 0.8316424174493662,
+          "minimum": 0.6206942054509964,
+          "p5": 0.7238630865776582,
+          "p50": 0.8347016718035676,
+          "p95": 0.9166275064092919,
+          "maximum": 0.9509114833189838
+        },
+        "hardest_negatives": {
+          "mean": 0.7567501653531368,
+          "minimum": 0.46312182269125657,
+          "p5": 0.6072501893737072,
+          "p50": 0.7660223633989075,
+          "p95": 0.8863483945908878,
+          "maximum": 0.9289772697778093
+        },
+        "best_threshold": {
+          "threshold": 0.6206942054509964,
+          "true_positive_rate": 1.0,
+          "false_positive_rate": 0.00684474123539236
+        },
+        "at_thresholds": [
+          {
+            "threshold": 0.5,
+            "true_positive_rate": 1.0,
+            "false_positive_rate": 0.0660517529215359
+          },
+          {
+            "threshold": 0.6,
+            "true_positive_rate": 1.0,
+            "false_positive_rate": 0.008778519755147467
+          },
+          {
+            "threshold": 0.7,
+            "true_positive_rate": 0.9666666666666667,
+            "false_positive_rate": 0.0038063439065108514
+          },
+          {
+            "threshold": 0.8,
+            "true_positive_rate": 0.715,
+            "false_positive_rate": 0.0012687813021702839
+          },
+          {
+            "threshold": 0.9,
+            "true_positive_rate": 0.14166666666666666,
+            "false_positive_rate": 5.8430717863105176e-05
+          }
+        ]
+      },
+      "recall_at_1_by_domain": {
+        "afya": 0.8833333333333333,
+        "elimu": 0.9166666666666666,
+        "jamii": 0.9166666666666666,
+        "kilimo": 0.8166666666666667,
+        "lugha_fasihi_historia": 0.9,
+        "mazingira": 0.85,
+        "mbinu": 0.9666666666666667,
+        "sheria": 0.8666666666666667,
+        "tehama": 0.95,
+        "uchumi": 0.9333333333333333
+      },
+      "recall_at_1_by_difficulty": {
+        "kitendo": 0.9583333333333334,
+        "kiwango": 0.8181818181818182,
+        "kukanusha": 1.0,
+        "mahali": 0.84,
+        "msingi": 0.78,
+        "mtendaji": 0.8367346938775511,
+        "mwelekeo": 1.0,
+        "namba": 1.0,
+        "rahisi": 1.0,
+        "sababu": 0.8571428571428571,
+        "wakati": 0.9615384615384616,
+        "walengwa": 0.8142857142857143
+      },
+      "misses": [
+        {
+          "pair_id": "p101",
+          "predicted_pair_id": "p105",
+          "same_group": true,
+          "english": "The introduction of school feeding programmes increased attendance among primary school pupils in drought-affected districts.",
+          "predicted_kiswahili": "Kuanzishwa kwa programu za chakula shuleni kuliongeza mahudhurio ya wanafunzi wa shule za msingi katika wilaya zilizoathiriwa na mafuriko."
+        },
+        {
+          "pair_id": "p104",
+          "predicted_pair_id": "p105",
+          "same_group": true,
+          "english": "The introduction of school feeding programmes increased attendance among secondary school students in drought-affected districts.",
+          "predicted_kiswahili": "Kuanzishwa kwa programu za chakula shuleni kuliongeza mahudhurio ya wanafunzi wa shule za msingi katika wilaya zilizoathiriwa na mafuriko."
+        },
+        {
+          "pair_id": "p112",
+          "predicted_pair_id": "p111",
+          "same_group": true,
+          "english": "Teachers blamed parents for the poor examination results of the school.",
+          "predicted_kiswahili": "Wazazi waliwalaumu walimu kwa matokeo mabaya ya mitihani ya shule."
+        },
+        {
+          "pair_id": "p126",
+          "predicted_pair_id": "p129",
+          "same_group": true,
+          "english": "Girls in boarding schools were less likely to drop out than girls in day schools.",
+          "predicted_kiswahili": "Wasichana wa shule za kutwa walikuwa na uwezekano mdogo wa kuacha shule kuliko wasichana wa shule za bweni."
+        },
+        {
+          "pair_id": "p132",
+          "predicted_pair_id": "p131",
+          "same_group": true,
+          "english": "A few teachers preferred lecture methods to group discussions because of large class sizes.",
+          "predicted_kiswahili": "Walimu wengi walipendelea mbinu ya mihadhara kuliko majadiliano ya vikundi kutokana na ukubwa wa madarasa."
+        },
+        {
+          "pair_id": "p170",
+          "predicted_pair_id": "p166",
+          "same_group": true,
+          "english": "Women in rural areas travelled at most 12 kilometres to reach the nearest health centre.",
+          "predicted_kiswahili": "Wanawake wa maeneo ya vijijini walisafiri wastani wa kilomita 12 kufika kituo cha afya kilicho karibu."
+        },
+        {
+          "pair_id": "p171",
+          "predicted_pair_id": "p172",
+          "same_group": true,
+          "english": "The vaccination campaign was successful in urban wards but failed to reach remote villages.",
+          "predicted_kiswahili": "Kampeni ya chanjo ilifanikiwa katika vijiji vya mbali lakini ilishindwa kufika katika kata za mijini."
+        },
+        {
+          "pair_id": "p175",
+          "predicted_pair_id": "p172",
+          "same_group": true,
+          "english": "The deworming campaign was successful in urban wards but failed to reach remote villages.",
+          "predicted_kiswahili": "Kampeni ya chanjo ilifanikiwa katika vijiji vya mbali lakini ilishindwa kufika katika kata za mijini."
+        },
+        {
+          "pair_id": "p177",
+          "predicted_pair_id": "p176",
+          "same_group": true,
+          "english": "Exposure to dust was identified as the main risk factor for lung disease among male miners.",
+          "predicted_kiswahili": "Uvutaji sigara ulibainishwa kuwa kihatarishi kikuu cha magonjwa ya mapafu miongoni mwa wachimbaji madini wa kiume."
+        },
+        {
+          "pair_id": "p185",
+          "predicted_pair_id": "p181",
+          "same_group": true,
+          "english": "Pharmacists were trained before the new treatment guidelines were introduced.",
+          "predicted_kiswahili": "Wahudumu wa afya walipewa mafunzo kabla ya miongozo mipya ya matibabu kuanzishwa."
+        },
+        {
+          "pair_id": "p193",
+          "predicted_pair_id": "p191",
+          "same_group": true,
+          "english": "The district hospital had one nurse for every 25,000 residents.",
+          "predicted_kiswahili": "Hospitali ya wilaya ilikuwa na daktari mmoja kwa kila wakazi 25,000."
+        },
+        {
+          "pair_id": "p196",
+          "predicted_pair_id": "p197",
+          "same_group": true,
+          "english": "Handwashing with soap reduced diarrhoea among children by almost a third.",
+          "predicted_kiswahili": "Kunawa mikono kwa sabuni kulipunguza kuhara miongoni mwa watoto kwa karibu theluthi mbili."
+        },
+        {
+          "pair_id": "p201",
+          "predicted_pair_id": "p204",
+          "same_group": true,
+          "english": "Farmers who used certified seed harvested more maize than farmers who recycled seed from the previous season.",
+          "predicted_kiswahili": "Wakulima waliotumia mbegu zilizothibitishwa walivuna maharage mengi zaidi kuliko wakulima waliotumia tena mbegu za msimu uliopita."
+        },
+        {
+          "pair_id": "p204",
+          "predicted_pair_id": "p201",
+          "same_group": true,
+          "english": "Farmers who used certified seed harvested more beans than farmers who recycled seed from the previous season.",
+          "predicted_kiswahili": "Wakulima waliotumia mbegu zilizothibitishwa walivuna mahindi mengi zaidi kuliko wakulima waliotumia tena mbegu za msimu uliopita."
+        },
+        {
+          "pair_id": "p214",
+          "predicted_pair_id": "p211",
+          "same_group": true,
+          "english": "Irrigation increased rice yields from 2.1 to 4.5 tonnes per acre.",
+          "predicted_kiswahili": "Umwagiliaji uliongeza mavuno ya mpunga kutoka tani 2.1 hadi tani 4.5 kwa hekta."
+        },
+        {
+          "pair_id": "p215",
+          "predicted_pair_id": "p211",
+          "same_group": true,
+          "english": "Fertiliser increased rice yields from 2.1 to 4.5 tonnes per hectare.",
+          "predicted_kiswahili": "Umwagiliaji uliongeza mavuno ya mpunga kutoka tani 2.1 hadi tani 4.5 kwa hekta."
+        },
+        {
+          "pair_id": "p216",
+          "predicted_pair_id": "p217",
+          "same_group": true,
+          "english": "Pastoralists moved their livestock to the highlands during the dry season.",
+          "predicted_kiswahili": "Wafugaji walihamishia mifugo yao nyanda za juu wakati wa masika."
+        },
+        {
+          "pair_id": "p219",
+          "predicted_pair_id": "p217",
+          "same_group": true,
+          "english": "Crop farmers moved their livestock to the highlands during the dry season.",
+          "predicted_kiswahili": "Wafugaji walihamishia mifugo yao nyanda za juu wakati wa masika."
+        },
+        {
+          "pair_id": "p231",
+          "predicted_pair_id": "p234",
+          "same_group": true,
+          "english": "Post-harvest losses of maize were higher in households that stored grain in sacks than in those that used hermetic bags.",
+          "predicted_kiswahili": "Upotevu wa maharage baada ya mavuno ulikuwa mkubwa zaidi katika kaya zilizohifadhi nafaka kwenye magunia kuliko zile zilizotumia mifuko isiyopitisha hewa."
+        },
+        {
+          "pair_id": "p233",
+          "predicted_pair_id": "p234",
+          "same_group": true,
+          "english": "Post-harvest losses of maize were higher in households that used hermetic bags than in those that stored grain in sacks.",
+          "predicted_kiswahili": "Upotevu wa maharage baada ya mavuno ulikuwa mkubwa zaidi katika kaya zilizohifadhi nafaka kwenye magunia kuliko zile zilizotumia mifuko isiyopitisha hewa."
+        },
+        {
+          "pair_id": "p235",
+          "predicted_pair_id": "p234",
+          "same_group": true,
+          "english": "Post-harvest losses of maize were slightly higher in households that stored grain in sacks than in those that used hermetic bags.",
+          "predicted_kiswahili": "Upotevu wa maharage baada ya mavuno ulikuwa mkubwa zaidi katika kaya zilizohifadhi nafaka kwenye magunia kuliko zile zilizotumia mifuko isiyopitisha hewa."
+        },
+        {
+          "pair_id": "p244",
+          "predicted_pair_id": "p241",
+          "same_group": true,
+          "english": "Soil erosion was more severe on flat land where trees had been cleared for cultivation.",
+          "predicted_kiswahili": "Mmomonyoko wa udongo ulikuwa mkubwa zaidi kwenye miteremko ambako miti ilikuwa imekatwa ili kupisha kilimo."
+        },
+        {
+          "pair_id": "p245",
+          "predicted_pair_id": "p241",
+          "same_group": true,
+          "english": "Soil erosion was more severe on slopes where trees had been cleared for charcoal production.",
+          "predicted_kiswahili": "Mmomonyoko wa udongo ulikuwa mkubwa zaidi kwenye miteremko ambako miti ilikuwa imekatwa ili kupisha kilimo."
+        },
+        {
+          "pair_id": "p265",
+          "predicted_pair_id": "p261",
+          "same_group": true,
+          "english": "Small enterprises owned by women were slightly less likely to obtain bank loans than those owned by men.",
+          "predicted_kiswahili": "Biashara ndogo zinazomilikiwa na wanawake zilikuwa na uwezekano mdogo wa kupata mikopo ya benki kuliko zile zinazomilikiwa na wanaume."
+        },
+        {
+          "pair_id": "p276",
+          "predicted_pair_id": "p277",
+          "same_group": true,
+          "english": "Exports of gold accounted for nearly half of the country's export earnings in 2022.",
+          "predicted_kiswahili": "Mauzo ya dhahabu nje ya nchi yalichangia karibu robo ya mapato ya nchi yatokanayo na mauzo ya nje mwaka 2022."
+        },
+        {
+          "pair_id": "p288",
+          "predicted_pair_id": "p286",
+          "same_group": true,
+          "english": "Unemployment among those with vocational training was higher than among university graduates.",
+          "predicted_kiswahili": "Ukosefu wa ajira miongoni mwa wahitimu wa vyuo vikuu ulikuwa mkubwa zaidi kuliko miongoni mwa wenye mafunzo ya ufundi stadi."
+        },
+        {
+          "pair_id": "p291",
+          "predicted_pair_id": "p293",
+          "same_group": true,
+          "english": "Poor roads added about 30 percent to the cost of transporting tomatoes to the city market.",
+          "predicted_kiswahili": "Barabara mbovu ziliongeza takriban asilimia 30 kwenye gharama za kusafirisha maziwa hadi soko la jiji."
+        },
+        {
+          "pair_id": "p301",
+          "predicted_pair_id": "p305",
+          "same_group": true,
+          "english": "Forest cover in the catchment declined by 40 percent between 1990 and 2020.",
+          "predicted_kiswahili": "Eneo la misitu katika hifadhi ya taifa lilipungua kwa asilimia 40 kati ya mwaka 1990 na 2020."
+        },
+        {
+          "pair_id": "p311",
+          "predicted_pair_id": "p313",
+          "same_group": true,
+          "english": "Air pollution levels in the city exceeded the national standard on most days of the dry season.",
+          "predicted_kiswahili": "Viwango vya uchafuzi wa hewa jijini vilizidi kiwango cha kitaifa katika siku nyingi za masika."
+        },
+        {
+          "pair_id": "p315",
+          "predicted_pair_id": "p313",
+          "same_group": true,
+          "english": "Noise levels in the city exceeded the national standard on most days of the dry season.",
+          "predicted_kiswahili": "Viwango vya uchafuzi wa hewa jijini vilizidi kiwango cha kitaifa katika siku nyingi za masika."
+        },
+        {
+          "pair_id": "p316",
+          "predicted_pair_id": "p319",
+          "same_group": true,
+          "english": "The lake level dropped after upstream farmers diverted the river for irrigation.",
+          "predicted_kiswahili": "Kina cha maji ya ziwa kilishuka baada ya wakulima wa sehemu za chini za mto kuuchepusha kwa ajili ya umwagiliaji."
+        },
+        {
+          "pair_id": "p321",
+          "predicted_pair_id": "p323",
+          "same_group": true,
+          "english": "Households that used improved cookstoves consumed about half as much charcoal as those using traditional stoves.",
+          "predicted_kiswahili": "Kaya zilizotumia majiko ya kawaida zilitumia takriban nusu ya mkaa uliotumiwa na kaya zilizotumia majiko banifu."
+        },
+        {
+          "pair_id": "p324",
+          "predicted_pair_id": "p323",
+          "same_group": true,
+          "english": "Households that used improved cookstoves consumed about half as much firewood as those using traditional stoves.",
+          "predicted_kiswahili": "Kaya zilizotumia majiko ya kawaida zilitumia takriban nusu ya mkaa uliotumiwa na kaya zilizotumia majiko banifu."
+        },
+        {
+          "pair_id": "p327",
+          "predicted_pair_id": "p326",
+          "same_group": true,
+          "english": "Baboons destroyed crops in villages bordering the reserve, especially during the harvest season.",
+          "predicted_kiswahili": "Tembo waliharibu mazao katika vijiji vinavyopakana na pori la akiba, hasa wakati wa msimu wa mavuno."
+        },
+        {
+          "pair_id": "p328",
+          "predicted_pair_id": "p326",
+          "same_group": true,
+          "english": "Elephants destroyed crops in villages bordering the reserve, especially during the planting season.",
+          "predicted_kiswahili": "Tembo waliharibu mazao katika vijiji vinavyopakana na pori la akiba, hasa wakati wa msimu wa mavuno."
+        },
+        {
+          "pair_id": "p348",
+          "predicted_pair_id": "p350",
+          "same_group": true,
+          "english": "Average annual rainfall in the region has remained stable while its variability has increased.",
+          "predicted_kiswahili": "Wastani wa mvua kwa mwaka katika mkoa haujapungua, lakini kutotabirika kwake kumeongezeka."
+        },
+        {
+          "pair_id": "p351",
+          "predicted_pair_id": "p353",
+          "same_group": true,
+          "english": "The court ruled that the land belonged to the widow and not to her late husband's brothers.",
+          "predicted_kiswahili": "Mahakama iliamua kuwa ardhi ilikuwa mali ya mjane na si ya wana wa marehemu mume wake."
+        },
+        {
+          "pair_id": "p356",
+          "predicted_pair_id": "p360",
+          "same_group": true,
+          "english": "The accused was released on bail because the prosecution failed to present evidence on time.",
+          "predicted_kiswahili": "Mshtakiwa aliachiwa huru kwa sababu upande wa mashtaka ulishindwa kuwasilisha ushahidi kwa wakati."
+        },
+        {
+          "pair_id": "p358",
+          "predicted_pair_id": "p360",
+          "same_group": true,
+          "english": "The witness was released on bail because the prosecution failed to present evidence on time.",
+          "predicted_kiswahili": "Mshtakiwa aliachiwa huru kwa sababu upande wa mashtaka ulishindwa kuwasilisha ushahidi kwa wakati."
+        },
+        {
+          "pair_id": "p366",
+          "predicted_pair_id": "p370",
+          "same_group": true,
+          "english": "Fewer than one in ten rape cases reported to the police resulted in a conviction.",
+          "predicted_kiswahili": "Chini ya kesi moja kati ya kumi za ubakaji zilizoripotiwa polisi zilifikishwa mahakamani."
+        },
+        {
+          "pair_id": "p376",
+          "predicted_pair_id": "p377",
+          "same_group": true,
+          "english": "Customary leaders, rather than magistrates, resolved most inheritance disputes in the villages studied.",
+          "predicted_kiswahili": "Mahakimu, badala ya viongozi wa kimila, walitatua migogoro mingi ya mirathi katika vijiji vilivyochunguzwa."
+        },
+        {
+          "pair_id": "p378",
+          "predicted_pair_id": "p377",
+          "same_group": true,
+          "english": "Customary leaders, rather than magistrates, resolved a few inheritance disputes in the villages studied.",
+          "predicted_kiswahili": "Mahakimu, badala ya viongozi wa kimila, walitatua migogoro mingi ya mirathi katika vijiji vilivyochunguzwa."
+        },
+        {
+          "pair_id": "p380",
+          "predicted_pair_id": "p377",
+          "same_group": true,
+          "english": "Customary leaders, rather than magistrates, resolved most inheritance disputes in the urban wards studied.",
+          "predicted_kiswahili": "Mahakimu, badala ya viongozi wa kimila, walitatua migogoro mingi ya mirathi katika vijiji vilivyochunguzwa."
+        },
+        {
+          "pair_id": "p400",
+          "predicted_pair_id": "p396",
+          "same_group": true,
+          "english": "Citizens could appeal against decisions of the land tribunal to the Court of Appeal within 45 days.",
+          "predicted_kiswahili": "Wananchi waliweza kukata rufaa dhidi ya maamuzi ya baraza la ardhi kwa Mahakama Kuu ndani ya siku 45."
+        },
+        {
+          "pair_id": "p403",
+          "predicted_pair_id": "p401",
+          "same_group": true,
+          "english": "Lecturers with smartphones used them mainly for social media rather than for academic research.",
+          "predicted_kiswahili": "Wanafunzi wenye simu janja walizitumia hasa kwa mitandao ya kijamii badala ya utafiti wa kitaaluma."
+        },
+        {
+          "pair_id": "p420",
+          "predicted_pair_id": "p416",
+          "same_group": true,
+          "english": "The system slowed down because the server could not handle more than 500 simultaneous users.",
+          "predicted_kiswahili": "Mfumo ulikwama kwa sababu seva haikuweza kuhimili zaidi ya watumiaji 500 kwa wakati mmoja."
+        },
+        {
+          "pair_id": "p442",
+          "predicted_pair_id": "p441",
+          "same_group": true,
+          "english": "The translation software performed well on Kiswahili texts but poorly on English texts.",
+          "predicted_kiswahili": "Programu ya tafsiri ilifanya vizuri kwenye matini za Kiingereza lakini vibaya kwenye matini za Kiswahili."
+        },
+        {
+          "pair_id": "p471",
+          "predicted_pair_id": "p474",
+          "same_group": true,
+          "english": "Households headed by elderly people were the poorest group in the survey.",
+          "predicted_kiswahili": "Kaya zinazoongozwa na wazee zilikuwa miongoni mwa makundi maskini zaidi katika utafiti."
+        },
+        {
+          "pair_id": "p481",
+          "predicted_pair_id": "p485",
+          "same_group": true,
+          "english": "The informal settlement grew from 2,000 to 15,000 residents within a decade.",
+          "predicted_kiswahili": "Eneo la makazi lililopangwa liliongezeka kutoka wakazi 2,000 hadi 15,000 ndani ya muongo mmoja."
+        },
+        {
+          "pair_id": "p488",
+          "predicted_pair_id": "p486",
+          "same_group": true,
+          "english": "Orphans in child-headed households were more likely to attend school than those living with relatives.",
+          "predicted_kiswahili": "Watoto yatima wanaoishi na ndugu walikuwa na uwezekano mkubwa zaidi wa kuhudhuria shule kuliko wale wa kaya zinazoongozwa na watoto."
+        },
+        {
+          "pair_id": "p495",
+          "predicted_pair_id": "p491",
+          "same_group": true,
+          "english": "Some participants felt that bride price strengthens family ties but places a financial burden on young men.",
+          "predicted_kiswahili": "Washiriki walikubali kuwa mahari huimarisha uhusiano wa kifamilia lakini huwaongezea vijana wa kiume mzigo wa kifedha."
+        },
+        {
+          "pair_id": "p497",
+          "predicted_pair_id": "p496",
+          "same_group": true,
+          "english": "English was used in village meetings, while Kiswahili dominated district council meetings.",
+          "predicted_kiswahili": "Kiswahili kilitumika katika mikutano ya kijiji, huku Kiingereza kikitawala mikutano ya halmashauri ya wilaya."
+        },
+        {
+          "pair_id": "p506",
+          "predicted_pair_id": "p508",
+          "same_group": true,
+          "english": "Data were collected through questionnaires and analysed using SPSS version 25.",
+          "predicted_kiswahili": "Data zilikusanywa kupitia mahojiano na kuchambuliwa kwa kutumia SPSS toleo la 25."
+        },
+        {
+          "pair_id": "p516",
+          "predicted_pair_id": "p517",
+          "same_group": true,
+          "english": "Interviews were conducted in Kiswahili and later translated into English for analysis.",
+          "predicted_kiswahili": "Mahojiano yalifanyika kwa Kiingereza na baadaye kutafsiriwa kwa Kiswahili kwa ajili ya uchambuzi."
+        },
+        {
+          "pair_id": "p558",
+          "predicted_pair_id": "p556",
+          "same_group": true,
+          "english": "Kiswahili became the language of instruction in all public secondary schools in 1968.",
+          "predicted_kiswahili": "Kiswahili kilikuwa lugha ya kufundishia katika shule zote za msingi za umma mwaka 1968."
+        },
+        {
+          "pair_id": "p562",
+          "predicted_pair_id": "p561",
+          "same_group": true,
+          "english": "The poem uses the image of the coconut tree to symbolise the endurance of the community.",
+          "predicted_kiswahili": "Shairi linatumia taswira ya mbuyu kuashiria ustahimilivu wa jamii."
+        },
+        {
+          "pair_id": "p574",
+          "predicted_pair_id": "p571",
+          "same_group": true,
+          "english": "The Maji Maji uprising began in 1905 in the northern part of German East Africa.",
+          "predicted_kiswahili": "Vita vya Maji Maji vilianza mwaka 1905 katika sehemu ya kusini ya Afrika Mashariki ya Kijerumani."
+        },
+        {
+          "pair_id": "p584",
+          "predicted_pair_id": "p581",
+          "same_group": true,
+          "english": "Lexical borrowing occurred more frequently in informal conversations than in classroom interactions.",
+          "predicted_kiswahili": "Uchanganyaji msimbo ulitokea mara nyingi zaidi katika mazungumzo yasiyo rasmi kuliko katika mawasiliano ya darasani."
+        },
+        {
+          "pair_id": "p596",
+          "predicted_pair_id": "p600",
+          "same_group": true,
+          "english": "The study found that standard Kiswahili is gradually replacing local dialects among the youth in Pemba.",
+          "predicted_kiswahili": "Utafiti ulibaini kuwa Kiswahili sanifu kinachukua nafasi ya lahaja za wenyeji kwa kasi miongoni mwa vijana wa Pemba."
+        },
+        {
+          "pair_id": "p597",
+          "predicted_pair_id": "p600",
+          "same_group": true,
+          "english": "The study found that local dialects are gradually replacing standard Kiswahili among the youth in Pemba.",
+          "predicted_kiswahili": "Utafiti ulibaini kuwa Kiswahili sanifu kinachukua nafasi ya lahaja za wenyeji kwa kasi miongoni mwa vijana wa Pemba."
+        }
+      ]
+    },
+    {
+      "model": {
+        "name": "sentence-transformers/LaBSE",
+        "revision": "836121a0533e5664b21c7aacc5d22951f2b8b25b",
+        "dimension": 768,
+        "load_seconds": 2.7556672619999745
+      },
+      "encode_seconds": 57.29653286300004,
+      "metrics": {
+        "en_to_sw": {
+          "recall_at_1": 0.9483333333333334,
+          "recall_at_5": 1.0,
+          "mrr": 0.9726388888888887
+        },
+        "sw_to_en": {
+          "recall_at_1": 0.9466666666666667,
+          "recall_at_5": 1.0,
+          "mrr": 0.9725
+        },
+        "positives": {
+          "mean": 0.8755682809250558,
+          "minimum": 0.5895557790166311,
+          "p5": 0.7989351334415927,
+          "p50": 0.8802716780819342,
+          "p95": 0.9368468692287327,
+          "maximum": 0.9606636416897056
+        },
+        "hardest_negatives": {
+          "mean": 0.7646471695816063,
+          "minimum": 0.3712194197670967,
+          "p5": 0.482893402367476,
+          "p50": 0.8096522490369417,
+          "p95": 0.9173166390328108,
+          "maximum": 0.9400443609800193
+        },
+        "best_threshold": {
+          "threshold": 0.7038997086420924,
+          "true_positive_rate": 0.9983333333333333,
+          "false_positive_rate": 0.004365609348914834
+        },
+        "at_thresholds": [
+          {
+            "threshold": 0.5,
+            "true_positive_rate": 1.0,
+            "false_positive_rate": 0.012223149693934334
+          },
+          {
+            "threshold": 0.6,
+            "true_positive_rate": 0.9983333333333333,
+            "false_positive_rate": 0.005879243183082916
+          },
+          {
+            "threshold": 0.7,
+            "true_positive_rate": 0.9983333333333333,
+            "false_positive_rate": 0.004451864218141347
+          },
+          {
+            "threshold": 0.8,
+            "true_positive_rate": 0.945,
+            "false_positive_rate": 0.0022398441847523653
+          },
+          {
+            "threshold": 0.9,
+            "true_positive_rate": 0.28833333333333333,
+            "false_positive_rate": 0.00018085698386199222
+          }
+        ]
+      },
+      "recall_at_1_by_domain": {
+        "afya": 1.0,
+        "elimu": 0.95,
+        "jamii": 0.9666666666666667,
+        "kilimo": 0.8833333333333333,
+        "lugha_fasihi_historia": 0.95,
+        "mazingira": 0.9,
+        "mbinu": 1.0,
+        "sheria": 0.9,
+        "tehama": 0.95,
+        "uchumi": 0.9833333333333333
+      },
+      "recall_at_1_by_difficulty": {
+        "kitendo": 0.9583333333333334,
+        "kiwango": 0.9772727272727273,
+        "kukanusha": 1.0,
+        "mahali": 1.0,
+        "msingi": 0.87,
+        "mtendaji": 0.8571428571428571,
+        "mwelekeo": 0.96,
+        "namba": 1.0,
+        "rahisi": 1.0,
+        "sababu": 1.0,
+        "wakati": 0.9230769230769231,
+        "walengwa": 0.9285714285714286
+      },
+      "misses": [
+        {
+          "pair_id": "p112",
+          "predicted_pair_id": "p111",
+          "same_group": true,
+          "english": "Teachers blamed parents for the poor examination results of the school.",
+          "predicted_kiswahili": "Wazazi waliwalaumu walimu kwa matokeo mabaya ya mitihani ya shule."
+        },
+        {
+          "pair_id": "p124",
+          "predicted_pair_id": "p121",
+          "same_group": true,
+          "english": "The ministry abolished examination fees for secondary school leavers in 2016.",
+          "predicted_kiswahili": "Wizara ilifuta ada za mitihani kwa wahitimu wa shule za msingi mwaka 2016."
+        },
+        {
+          "pair_id": "p126",
+          "predicted_pair_id": "p129",
+          "same_group": true,
+          "english": "Girls in boarding schools were less likely to drop out than girls in day schools.",
+          "predicted_kiswahili": "Wasichana wa shule za kutwa walikuwa na uwezekano mdogo wa kuacha shule kuliko wasichana wa shule za bweni."
+        },
+        {
+          "pair_id": "p201",
+          "predicted_pair_id": "p203",
+          "same_group": true,
+          "english": "Farmers who used certified seed harvested more maize than farmers who recycled seed from the previous season.",
+          "predicted_kiswahili": "Wakulima waliotumia tena mbegu za msimu uliopita walivuna mahindi mengi zaidi kuliko wakulima waliotumia mbegu zilizothibitishwa."
+        },
+        {
+          "pair_id": "p204",
+          "predicted_pair_id": "p203",
+          "same_group": true,
+          "english": "Farmers who used certified seed harvested more beans than farmers who recycled seed from the previous season.",
+          "predicted_kiswahili": "Wakulima waliotumia tena mbegu za msimu uliopita walivuna mahindi mengi zaidi kuliko wakulima waliotumia mbegu zilizothibitishwa."
+        },
+        {
+          "pair_id": "p207",
+          "predicted_pair_id": "p206",
+          "same_group": true,
+          "english": "The price of cashew nuts rose sharply after the government took over the marketing system.",
+          "predicted_kiswahili": "Bei ya korosho ilishuka kwa kiasi kikubwa baada ya serikali kuchukua udhibiti wa mfumo wa masoko."
+        },
+        {
+          "pair_id": "p214",
+          "predicted_pair_id": "p211",
+          "same_group": true,
+          "english": "Irrigation increased rice yields from 2.1 to 4.5 tonnes per acre.",
+          "predicted_kiswahili": "Umwagiliaji uliongeza mavuno ya mpunga kutoka tani 2.1 hadi tani 4.5 kwa hekta."
+        },
+        {
+          "pair_id": "p217",
+          "predicted_pair_id": "p216",
+          "same_group": true,
+          "english": "Pastoralists moved their livestock to the highlands during the rainy season.",
+          "predicted_kiswahili": "Wafugaji walihamishia mifugo yao nyanda za juu wakati wa kiangazi."
+        },
+        {
+          "pair_id": "p231",
+          "predicted_pair_id": "p234",
+          "same_group": true,
+          "english": "Post-harvest losses of maize were higher in households that stored grain in sacks than in those that used hermetic bags.",
+          "predicted_kiswahili": "Upotevu wa maharage baada ya mavuno ulikuwa mkubwa zaidi katika kaya zilizohifadhi nafaka kwenye magunia kuliko zile zilizotumia mifuko isiyopitisha hewa."
+        },
+        {
+          "pair_id": "p233",
+          "predicted_pair_id": "p234",
+          "same_group": true,
+          "english": "Post-harvest losses of maize were higher in households that used hermetic bags than in those that stored grain in sacks.",
+          "predicted_kiswahili": "Upotevu wa maharage baada ya mavuno ulikuwa mkubwa zaidi katika kaya zilizohifadhi nafaka kwenye magunia kuliko zile zilizotumia mifuko isiyopitisha hewa."
+        },
+        {
+          "pair_id": "p280",
+          "predicted_pair_id": "p276",
+          "same_group": true,
+          "english": "Imports of gold accounted for nearly half of the country's import bill in 2022.",
+          "predicted_kiswahili": "Mauzo ya dhahabu nje ya nchi yalichangia karibu nusu ya mapato ya nchi yatokanayo na mauzo ya nje mwaka 2022."
+        },
+        {
+          "pair_id": "p301",
+          "predicted_pair_id": "p305",
+          "same_group": true,
+          "english": "Forest cover in the catchment declined by 40 percent between 1990 and 2020.",
+          "predicted_kiswahili": "Eneo la misitu katika hifadhi ya taifa lilipungua kwa asilimia 40 kati ya mwaka 1990 na 2020."
+        },
+        {
+          "pair_id": "p313",
+          "predicted_pair_id": "p311",
+          "same_group": true,
+          "english": "Air pollution levels in the city exceeded the national standard on most days of the rainy season.",
+          "predicted_kiswahili": "Viwango vya uchafuzi wa hewa jijini vilizidi kiwango cha kitaifa katika siku nyingi za kiangazi."
+        },
+        {
+          "pair_id": "p321",
+          "predicted_pair_id": "p324",
+          "same_group": true,
+          "english": "Households that used improved cookstoves consumed about half as much charcoal as those using traditional stoves.",
+          "predicted_kiswahili": "Kaya zilizotumia majiko banifu zilitumia takriban nusu ya kuni zilizotumiwa na kaya zilizotumia majiko ya kawaida."
+        },
+        {
+          "pair_id": "p323",
+          "predicted_pair_id": "p321",
+          "same_group": true,
+          "english": "Households that used traditional stoves consumed about half as much charcoal as those using improved cookstoves.",
+          "predicted_kiswahili": "Kaya zilizotumia majiko banifu zilitumia takriban nusu ya mkaa uliotumiwa na kaya zilizotumia majiko ya kawaida."
+        },
+        {
+          "pair_id": "p327",
+          "predicted_pair_id": "p326",
+          "same_group": true,
+          "english": "Baboons destroyed crops in villages bordering the reserve, especially during the harvest season.",
+          "predicted_kiswahili": "Tembo waliharibu mazao katika vijiji vinavyopakana na pori la akiba, hasa wakati wa msimu wa mavuno."
+        },
+        {
+          "pair_id": "p346",
+          "predicted_pair_id": "p347",
+          "same_group": true,
+          "english": "Average annual rainfall in the region has decreased while its variability has increased.",
+          "predicted_kiswahili": "Wastani wa mvua kwa mwaka katika mkoa umeongezeka huku kutotabirika kwake kukipungua."
+        },
+        {
+          "pair_id": "p351",
+          "predicted_pair_id": "p352",
+          "same_group": true,
+          "english": "The court ruled that the land belonged to the widow and not to her late husband's brothers.",
+          "predicted_kiswahili": "Mahakama iliamua kuwa ardhi ilikuwa mali ya kaka wa marehemu mume wa mjane na si ya mjane mwenyewe."
+        },
+        {
+          "pair_id": "p356",
+          "predicted_pair_id": "p360",
+          "same_group": true,
+          "english": "The accused was released on bail because the prosecution failed to present evidence on time.",
+          "predicted_kiswahili": "Mshtakiwa aliachiwa huru kwa sababu upande wa mashtaka ulishindwa kuwasilisha ushahidi kwa wakati."
+        },
+        {
+          "pair_id": "p358",
+          "predicted_pair_id": "p360",
+          "same_group": true,
+          "english": "The witness was released on bail because the prosecution failed to present evidence on time.",
+          "predicted_kiswahili": "Mshtakiwa aliachiwa huru kwa sababu upande wa mashtaka ulishindwa kuwasilisha ushahidi kwa wakati."
+        },
+        {
+          "pair_id": "p366",
+          "predicted_pair_id": "p368",
+          "same_group": true,
+          "english": "Fewer than one in ten rape cases reported to the police resulted in a conviction.",
+          "predicted_kiswahili": "Zaidi ya kesi moja kati ya kumi za ubakaji zilizoripotiwa polisi ziliishia kwa mshtakiwa kutiwa hatiani."
+        },
+        {
+          "pair_id": "p386",
+          "predicted_pair_id": "p389",
+          "same_group": true,
+          "english": "Judges complained that the backlog of cases was caused by a shortage of court clerks.",
+          "predicted_kiswahili": "Majaji walikanusha kuwa mrundikano wa mashauri ulisababishwa na uhaba wa makarani wa mahakama."
+        },
+        {
+          "pair_id": "p388",
+          "predicted_pair_id": "p386",
+          "same_group": true,
+          "english": "Advocates complained that the backlog of cases was caused by a shortage of judges.",
+          "predicted_kiswahili": "Majaji walilalamika kuwa mrundikano wa mashauri ulisababishwa na uhaba wa makarani wa mahakama."
+        },
+        {
+          "pair_id": "p411",
+          "predicted_pair_id": "p412",
+          "same_group": true,
+          "english": "Most respondents trusted information received through radio more than information shared on WhatsApp.",
+          "predicted_kiswahili": "Wahojiwa wengi waliziamini taarifa zilizosambazwa kupitia WhatsApp kuliko taarifa zilizopokelewa kupitia redio."
+        },
+        {
+          "pair_id": "p420",
+          "predicted_pair_id": "p416",
+          "same_group": true,
+          "english": "The system slowed down because the server could not handle more than 500 simultaneous users.",
+          "predicted_kiswahili": "Mfumo ulikwama kwa sababu seva haikuweza kuhimili zaidi ya watumiaji 500 kwa wakati mmoja."
+        },
+        {
+          "pair_id": "p438",
+          "predicted_pair_id": "p436",
+          "same_group": true,
+          "english": "The university introduced an online learning platform, but students rarely accessed course materials.",
+          "predicted_kiswahili": "Chuo kikuu kilianzisha jukwaa la kujifunzia mtandaoni, lakini wahadhiri walipakia nyenzo za kozi mara chache."
+        },
+        {
+          "pair_id": "p467",
+          "predicted_pair_id": "p466",
+          "same_group": true,
+          "english": "Persons with albinism reported discrimination in education more often than in employment.",
+          "predicted_kiswahili": "Watu wenye ualbino waliripoti ubaguzi katika ajira mara nyingi zaidi kuliko katika elimu."
+        },
+        {
+          "pair_id": "p497",
+          "predicted_pair_id": "p496",
+          "same_group": true,
+          "english": "English was used in village meetings, while Kiswahili dominated district council meetings.",
+          "predicted_kiswahili": "Kiswahili kilitumika katika mikutano ya kijiji, huku Kiingereza kikitawala mikutano ya halmashauri ya wilaya."
+        },
+        {
+          "pair_id": "p561",
+          "predicted_pair_id": "p564",
+          "same_group": true,
+          "english": "The poem uses the image of the baobab tree to symbolise the endurance of the community.",
+          "predicted_kiswahili": "Wimbo unatumia taswira ya mbuyu kuashiria ustahimilivu wa jamii."
+        },
+        {
+          "pair_id": "p562",
+          "predicted_pair_id": "p564",
+          "same_group": true,
+          "english": "The poem uses the image of the coconut tree to symbolise the endurance of the community.",
+          "predicted_kiswahili": "Wimbo unatumia taswira ya mbuyu kuashiria ustahimilivu wa jamii."
+        },
+        {
+          "pair_id": "p596",
+          "predicted_pair_id": "p597",
+          "same_group": true,
+          "english": "The study found that standard Kiswahili is gradually replacing local dialects among the youth in Pemba.",
+          "predicted_kiswahili": "Utafiti ulibaini kuwa lahaja za wenyeji zinachukua nafasi ya Kiswahili sanifu polepole miongoni mwa vijana wa Pemba."
+        }
+      ]
+    }
+  ],
+  "provisional": true
+}

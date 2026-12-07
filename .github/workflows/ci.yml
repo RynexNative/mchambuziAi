@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: chanzo
+          POSTGRES_PASSWORD: chanzo
+          POSTGRES_DB: chanzo
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chanzo" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://chanzo:chanzo@localhost:5432/chanzo
+      REDIS_URL: redis://localhost:6379/0
+      STORAGE_BACKEND: local
+      STORAGE_PATH: /tmp/chanzo-uploads
+      EMBEDDING_MODEL: ci-embedding
+      EMBEDDING_DEVICE: cpu
+      LLM_PROVIDER: anthropic
+      LLM_MODEL: ci-llm
+      LLM_ESCALATION_MODEL: ci-llm-escalation
+      OLLAMA_BASE_URL: http://localhost:11434
+      OCR_LANGUAGES: eng+swa
+      OCR_MIN_CHARS_PER_PAGE: "50"
+      OCR_DPI: "150"
+      OCR_TIMEOUT_SECONDS: "60"
+      MAX_UPLOAD_MB: "5"
+      MAX_PAGES: "50"
+      MAX_DOCX_UNCOMPRESSED_MB: "20"
+      INGESTION_TIMEOUT_SECONDS: "600"
+      CHUNK_WINDOW_SENTENCES: "3"
+      CHUNK_STRIDE_SENTENCES: "2"
+      CHUNK_MAX_WORDS: "90"
+      JWT_SECRET: ci-only-secret-that-is-long-enough-0123456789
+      SHINGLE_SIZE: "5"
+      MINHASH_PERMUTATIONS: "128"
+      EXACT_JACCARD_THRESHOLD: "0.5"
+      SEMANTIC_CANDIDATE_THRESHOLD: "0.70"
+      SEMANTIC_TOP_K: "5"
+      MIN_MATCH_WORDS: "8"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.21"
+      - run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Types
+        run: uv run mypy app
+      - name: Unit tests
+        run: uv run pytest
+      - name: Integration tests (PostgreSQL + pgvector)
+        run: uv run pytest -m integration
+
+  eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.21"
+      - run: uv sync --frozen # without the heavy `models` group
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Types
+        run: uv run mypy embedding_benchmark
+      - name: Unit tests
+        run: uv run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Format
+        run: npm run format:check
+      - name: Types
+        run: npm run typecheck
+      - name: Build
+        run: npm run build

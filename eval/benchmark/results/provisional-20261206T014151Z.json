@@ -1,0 +1,178 @@
+{
+  "created_at": "2026-12-06T01:41:51Z",
+  "device": "cpu",
+  "dataset": {
+    "path": "eval/benchmark/jozi_za_sentensi.csv",
+    "sha256": "fca595880983023bed900a7b71dc4cc25daed14c987459d144df3706e2a4cf3f",
+    "pairs_used": 100,
+    "rejected": 0,
+    "pending_review": 100
+  },
+  "results": [
+    {
+      "model": {
+        "name": "BAAI/bge-m3",
+        "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+        "dimension": 1024,
+        "load_seconds": 239.4903925689996
+      },
+      "encode_seconds": 32.5703225999996,
+      "metrics": {
+        "en_to_sw": {
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "mrr": 1.0
+        },
+        "sw_to_en": {
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "mrr": 1.0
+        },
+        "positives": {
+          "mean": 0.8372165115003185,
+          "minimum": 0.6374643337898975,
+          "p5": 0.7427659353832642,
+          "p50": 0.8409311552465584,
+          "p95": 0.9199413345596335,
+          "maximum": 0.9509114962509975
+        },
+        "hardest_negatives": {
+          "mean": 0.6053831477919881,
+          "minimum": 0.4483579946824974,
+          "p5": 0.5325232835991228,
+          "p50": 0.6049938046536971,
+          "p95": 0.6710492673357783,
+          "maximum": 0.7078394888129884
+        },
+        "best_threshold": {
+          "threshold": 0.6374643337898975,
+          "true_positive_rate": 1.0,
+          "false_positive_rate": 0.0029292929292928926
+        },
+        "at_thresholds": [
+          {
+            "threshold": 0.5,
+            "true_positive_rate": 1.0,
+            "false_positive_rate": 0.14595959595959596
+          },
+          {
+            "threshold": 0.6,
+            "true_positive_rate": 1.0,
+            "false_positive_rate": 0.010404040404040403
+          },
+          {
+            "threshold": 0.7,
+            "true_positive_rate": 0.96,
+            "false_positive_rate": 0.00020202020202020202
+          },
+          {
+            "threshold": 0.8,
+            "true_positive_rate": 0.76,
+            "false_positive_rate": 0.0
+          },
+          {
+            "threshold": 0.9,
+            "true_positive_rate": 0.13,
+            "false_positive_rate": 0.0
+          }
+        ]
+      },
+      "recall_at_1_by_domain": {
+        "afya": 1.0,
+        "elimu": 1.0,
+        "jamii": 1.0,
+        "kilimo": 1.0,
+        "lugha_fasihi_historia": 1.0,
+        "mazingira": 1.0,
+        "mbinu": 1.0,
+        "sheria": 1.0,
+        "tehama": 1.0,
+        "uchumi": 1.0
+      },
+      "misses": []
+    },
+    {
+      "model": {
+        "name": "sentence-transformers/LaBSE",
+        "revision": "836121a0533e5664b21c7aacc5d22951f2b8b25b",
+        "dimension": 768,
+        "load_seconds": 402.46444169999995
+      },
+      "encode_seconds": 8.060082488000262,
+      "metrics": {
+        "en_to_sw": {
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "mrr": 1.0
+        },
+        "sw_to_en": {
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "mrr": 1.0
+        },
+        "positives": {
+          "mean": 0.8688718416447788,
+          "minimum": 0.5895557130422048,
+          "p5": 0.7857898411155387,
+          "p50": 0.8792498401281182,
+          "p95": 0.9190660652370047,
+          "maximum": 0.9304619415936237
+        },
+        "hardest_negatives": {
+          "mean": 0.4810511178246771,
+          "minimum": 0.31201199544879143,
+          "p5": 0.39901330593603473,
+          "p50": 0.4794168728171446,
+          "p95": 0.5699769387709094,
+          "maximum": 0.6040712067942753
+        },
+        "best_threshold": {
+          "threshold": 0.5895557130422048,
+          "true_positive_rate": 1.0,
+          "false_positive_rate": 0.00010101010101004615
+        },
+        "at_thresholds": [
+          {
+            "threshold": 0.5,
+            "true_positive_rate": 1.0,
+            "false_positive_rate": 0.0056565656565656566
+          },
+          {
+            "threshold": 0.6,
+            "true_positive_rate": 0.99,
+            "false_positive_rate": 0.00010101010101010101
+          },
+          {
+            "threshold": 0.7,
+            "true_positive_rate": 0.99,
+            "false_positive_rate": 0.0
+          },
+          {
+            "threshold": 0.8,
+            "true_positive_rate": 0.93,
+            "false_positive_rate": 0.0
+          },
+          {
+            "threshold": 0.9,
+            "true_positive_rate": 0.27,
+            "false_positive_rate": 0.0
+          }
+        ]
+      },
+      "recall_at_1_by_domain": {
+        "afya": 1.0,
+        "elimu": 1.0,
+        "jamii": 1.0,
+        "kilimo": 1.0,
+        "lugha_fasihi_historia": 1.0,
+        "mazingira": 1.0,
+        "mbinu": 1.0,
+        "sheria": 1.0,
+        "tehama": 1.0,
+        "uchumi": 1.0
+      },
+      "misses": []
+    }
+  ],
+  "provisional": true
+}
