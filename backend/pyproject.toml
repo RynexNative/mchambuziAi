@@ -1,7 +1,7 @@
 [project]
-name = "chanzo-backend"
+name = "mchambuzi-backend"
 version = "0.1.0"
-description = "Chanzo: AI-assisted plagiarism detection for English and Kiswahili academic work."
+description = "Mchambuzi AI: AI-assisted plagiarism detection for English and Kiswahili academic work."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",

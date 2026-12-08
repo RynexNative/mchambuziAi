@@ -1,7 +1,7 @@
 import { Activity, FileText, KeyRound, Pencil, Power, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { usersApi } from "../../../api/endpoints";
+import { activityApi, usersApi } from "../../../api/endpoints";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/feedback/states";
 import { useToast } from "../../../components/feedback/toast-context";
 import { FilterSelect } from "../../../components/form/fields";
@@ -15,7 +15,7 @@ import { Table, Td, Th } from "../../../components/ui/table";
 import { useDebounced } from "../../../hooks/use-debounced";
 import { useResource } from "../../../hooks/use-resource";
 import { useLanguage } from "../../../i18n/use-language";
-import { formatRelative } from "../../../lib/format";
+import { formatNumber, formatRelative } from "../../../lib/format";
 import { routes, withQuery } from "../../../lib/routes";
 import type { User, UserRole } from "../../../types/accounts";
 import { isPlatformAdmin } from "../../auth/roles";
@@ -60,6 +60,12 @@ export function PeoplePage() {
   const people = useResource(`people:${JSON.stringify(filters)}`, (signal) =>
     usersApi.list(filters, { signal }),
   );
+
+  // Work per person (documents checked, analyses) for institution admins, from GET /stats.
+  const stats = useResource(platform ? null : "people-work", (signal) =>
+    activityApi.stats(1, { signal }),
+  );
+  const work = new Map(stats.data?.users.map((u) => [u.user_id, u]));
 
   const replace = (user: User) => {
     if (people.data) {
@@ -169,6 +175,16 @@ export function PeoplePage() {
                   <Th>{text.users.columns.name}</Th>
                   <Th>{text.users.columns.role}</Th>
                   {platform && <Th>{text.users.columns.institution}</Th>}
+                  {!platform && (
+                    <>
+                      <Th className="hidden text-right lg:table-cell">
+                        {text.overview.columns.documents}
+                      </Th>
+                      <Th className="hidden text-right lg:table-cell">
+                        {text.overview.columns.analyses}
+                      </Th>
+                    </>
+                  )}
                   <Th className="hidden md:table-cell">{text.users.columns.lastLogin}</Th>
                   <Th>{text.users.columns.status}</Th>
                   <Th>
@@ -178,7 +194,7 @@ export function PeoplePage() {
               </thead>
               <tbody>
                 {people.data.items.map((user) => (
-                  <tr key={user.id} className="hover:bg-canvas/60">
+                  <tr key={user.id} className="transition-colors hover:bg-tint/50">
                     <Td>
                       <p className="font-medium text-ink-950">{displayName(user)}</p>
                       {user.full_name && <p className="text-xs text-ink-400">{user.email}</p>}
@@ -190,6 +206,16 @@ export function PeoplePage() {
                           ? (institutionById.get(user.institution_id)?.name ?? "—")
                           : "—"}
                       </Td>
+                    )}
+                    {!platform && (
+                      <>
+                        <Td className="hidden text-right tabular-nums lg:table-cell">
+                          {formatNumber(work.get(user.id)?.documents ?? 0, language)}
+                        </Td>
+                        <Td className="hidden text-right tabular-nums lg:table-cell">
+                          {formatNumber(work.get(user.id)?.analyses ?? 0, language)}
+                        </Td>
+                      </>
                     )}
                     <Td className="hidden whitespace-nowrap text-ink-600 md:table-cell">
                       {user.last_login_at

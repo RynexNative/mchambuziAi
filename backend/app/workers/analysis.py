@@ -10,6 +10,7 @@ adds the embedding model's exact revision and how verification went.
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -30,10 +31,12 @@ from app.detection.exact import (
 )
 from app.detection.fingerprint import FingerprintConfig, fingerprints
 from app.detection.merge import Candidate, merge_candidates
+from app.detection.scoring import counts_toward_score
 from app.detection.semantic import SemanticUnit, semantic_candidates
 from app.domain.enums import AnalysisStatus, MatchType, SourceType, Verdict
 from app.embeddings import Embedder, get_embedder
-from app.llm import LLM, get_llm
+from app.llm import LLM, LLMError, get_llm
+from app.llm.summary import summarize_report, summary_snapshot
 from app.llm.verify import Verification
 from app.models.analysis import Analysis
 from app.models.chunk import Chunk
@@ -41,6 +44,9 @@ from app.models.document import Document
 from app.models.embedding import SentenceEmbedding
 from app.models.fingerprint import ChunkFingerprint
 from app.models.match import Match
+from app.reports.builder import build_report
+from app.reports.pdf_context import coverage_lines
+from app.schemas.match import MatchRead
 from app.sources.base import Source, SourceRecord
 from app.sources.search import build_sources
 from app.workers.embeddings import check_dimension, document_units, nearest
@@ -141,10 +147,14 @@ def _run(
 ) -> None:
     snapshot = analysis.config_snapshot
     document = session.get_one(Document, analysis.document_id)
-    in_scope = _repository_filter(document, snapshot["repository_scope"])
+    in_scope = _repository_filter(
+        document, snapshot["repository_scope"], snapshot.get("library_categories")
+    )
 
+    clock = _Laps()
     _progress(session, analysis, "exact", 5)
     exact = _exact_matches(session, document, snapshot["exact"], in_scope)
+    clock.lap("library_exact")
     candidates = [
         Candidate(
             chunk_id=m.suspect_chunk_id,
@@ -167,6 +177,7 @@ def _run(
             f"analysis needs {semantic['embedding_model']}, worker has {embedder.model_name}"
         )
     check_dimension(embedder)
+    clock.lap("model_load")
     units = document_units(
         session, document, max_words=semantic["max_words"], min_words=semantic["min_words"]
     )
@@ -174,8 +185,10 @@ def _run(
     for start in range(0, len(units), EMBED_BATCH):
         vectors.extend(embedder.embed([u.text for u in units[start : start + EMBED_BATCH]]))
         _progress(session, analysis, "semantic", 20 + 40 * len(vectors) // max(len(units), 1))
+    clock.lap("embed_document")
     in_semantic_scope = in_scope & (SentenceEmbedding.embedding_model == embedder.model_name)
     neighbours = nearest(session, vectors, embedder.model_name, in_scope, semantic["top_k"])
+    clock.lap("library_semantic")
     exact_spans: dict[str, list[tuple[int, int]]] = defaultdict(list)
     for candidate in candidates:
         exact_spans[candidate.source_id].append((candidate.start, candidate.end))
@@ -191,6 +204,7 @@ def _run(
         session, analysis, document, units, vectors, embedder, llm, sources_factory
     )
     candidates += external.candidates
+    clock.lap("external")
 
     _progress(session, analysis, "merging", 80)
     repository_ids = {
@@ -200,6 +214,7 @@ def _run(
     source_texts = {str(k): v for k, v in texts.items()}
     source_texts.update({key: record.text for key, record in external.records.items()})
     passages = merge_candidates(candidates, texts[document.id], source_texts)
+    clock.lap("merging")
 
     _progress(session, analysis, "verification", 82)
     run = verify_passages(
@@ -211,6 +226,7 @@ def _run(
         lambda done, total: _progress(session, analysis, "verification", 82 + 17 * done // total),
     )
     _save_matches(session, analysis, passages, source_texts, external.records, run.results)
+    clock.lap("verification")
 
     analysis.config_snapshot = {
         **snapshot,
@@ -231,6 +247,17 @@ def _run(
             "attempted": run.attempted,
             "invalid_output": run.invalid,
         },
+    }
+    _progress(session, analysis, "summary", 99)
+    # An LLM that just failed during verification is not asked again (another timeout).
+    summary_llm = None if run.status == "unavailable" else llm
+    summary = _summary(session, analysis, texts[document.id], analysis.config_snapshot, summary_llm)
+    clock.lap("summary")
+    # A new dict, so SQLAlchemy sees the JSONB change.
+    analysis.config_snapshot = {
+        **analysis.config_snapshot,
+        "summary": summary,
+        "stage_seconds": clock.laps,  # where the time went; not a setting
     }
     analysis.status = AnalysisStatus.COMPLETED
     analysis.progress = 100
@@ -302,13 +329,21 @@ def _exact_matches(
     return find_exact_matches(suspects, sources, candidates, config)
 
 
-def _repository_filter(document: Document, scope: str) -> ColumnElement[bool]:
-    """Repository documents this document may be compared with: never itself."""
+def _repository_filter(
+    document: Document, scope: str, categories: list[dict[str, str]] | None = None
+) -> ColumnElement[bool]:
+    """Repository documents this document may be compared with: never itself.
+
+    `categories` (from the snapshot) narrows the comparison to those library categories;
+    None compares with the whole library (ADR 0010).
+    """
     in_scope = (
         true()
         if scope == "all"
         else Document.institution_id.is_not_distinct_from(document.institution_id)
     )
+    if categories:
+        in_scope = in_scope & Document.category_id.in_([uuid.UUID(c["id"]) for c in categories])
     return Document.in_repository & (Document.id != document.id) & in_scope
 
 
@@ -401,6 +436,37 @@ def _save_matches(
         session.execute(insert(Match), rows)
 
 
+def _summary(
+    session: Session, analysis: Analysis, text: str, snapshot: dict[str, Any], llm: LLM | None
+) -> dict[str, Any]:
+    """The AI overview of the whole report (stored in the snapshot, so no migration)."""
+    session.flush()
+    report = build_report(session, analysis)
+    matches = session.scalars(select(Match).where(Match.analysis_id == analysis.id)).all()
+    set_aside = [
+        MatchRead.model_validate(m)
+        for m in matches
+        if not m.excluded_by_user and not counts_toward_score(m.verdict, m.excluded_by_user)
+    ]
+    if not matches:
+        return summary_snapshot("not_needed", report, llm)
+    if llm is None:
+        return summary_snapshot("unavailable", report, llm)
+    try:
+        summary = summarize_report(
+            llm,
+            report,
+            text,
+            set_aside,
+            coverage_lines(snapshot),
+            (snapshot.get("verification") or {}).get("explanation_language", "en"),
+        )
+    except LLMError:
+        logger.warning("LLM unavailable for the report overview", exc_info=True)
+        return summary_snapshot("unavailable", report, llm)
+    return summary_snapshot("completed" if summary else "invalid", report, llm, summary)
+
+
 def _count_documents(
     session: Session,
     column: InstrumentedAttribute[uuid.UUID],
@@ -416,6 +482,19 @@ def _count_documents(
         )
         or 0
     )
+
+
+class _Laps:
+    """Wall-clock seconds per step of an analysis, so slow steps can be measured, not guessed."""
+
+    def __init__(self) -> None:
+        self.laps: dict[str, float] = {}
+        self._last = time.perf_counter()
+
+    def lap(self, name: str) -> None:
+        now = time.perf_counter()
+        self.laps[name] = round(self.laps.get(name, 0.0) + now - self._last, 3)
+        self._last = now
 
 
 def _progress(session: Session, analysis: Analysis, stage: str, progress: int) -> None:

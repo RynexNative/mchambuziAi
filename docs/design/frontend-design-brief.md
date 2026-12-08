@@ -1,4 +1,4 @@
-# Chanzo: frontend design brief
+# Mchambuzi AI: frontend design brief
 
 Status: 2026-12-07. Backend Phases 0–3 are done and Phase 4 (external sources + LLM) is built and in testing.
 The frontend is only a skeleton (React + Vite + TypeScript + Tailwind + shadcn/ui), so every screen below
@@ -21,7 +21,7 @@ Legend used throughout:
 
 ## 1. Product in one paragraph
 
-Chanzo helps lecturers, supervisors and examiners in Tanzania check theses, dissertations and research
+Mchambuzi AI helps lecturers, supervisors and examiners in Tanzania check theses, dissertations and research
 papers for plagiarism. A user uploads a PDF or DOCX and starts an analysis. The system compares the
 document with three kinds of source:
 

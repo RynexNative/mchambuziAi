@@ -1,72 +1,90 @@
-import { Link, NavLink, Outlet } from "react-router";
+import { Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, Outlet } from "react-router";
 import { LogoMark } from "../../components/brand/logo";
 import { Disclaimer } from "../../components/disclaimer";
-import { LanguageToggle } from "../../components/language-toggle";
 import { useMessages } from "../../i18n/use-language";
 import { brand } from "../../lib/brand";
-import { cn } from "../../lib/cn";
 import { routes } from "../../lib/routes";
-import { useMe } from "../auth/use-auth";
-import { AccountMenu } from "./account-menu";
-import { navItems } from "./nav-items";
+import { useApplyTheme } from "../../lib/theme";
+import { Sidebar } from "./sidebar";
 
-/** Header, navigation and footer around every signed-in page. */
+/** Sidebar (a drawer on small screens), page and footer around every signed-in page. */
 export function AppShell() {
-  const me = useMe();
   const messages = useMessages();
-  const items = navItems(me.role, messages.app.nav);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useApplyTheme();
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [drawerOpen]);
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="min-h-svh lg:flex">
       <a
         href="#main"
-        className="sr-only z-50 rounded-full bg-ink-950 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-full bg-spine px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         {messages.common.skipToContent}
       </a>
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
-          <Link
-            to={routes.app}
-            className="flex items-center gap-2 text-[15px] font-bold whitespace-nowrap text-ink-950"
-          >
-            <LogoMark />
-            <span className="hidden sm:inline">
-              {brand.name} <span className="text-brand-500">{brand.suffix}</span>
-            </span>
-          </Link>
-          <nav aria-label={messages.app.nav.label} className="min-w-0 flex-1 overflow-x-auto">
-            <ul className="flex items-center gap-1">
-              {items.map(({ to, label, icon: Icon }) => (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    className={({ isActive }) =>
-                      cn(
-                        "flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
-                        "focus-visible:outline-2 focus-visible:outline-brand-500",
-                        isActive ? "bg-ink-950 text-white" : "text-ink-600 hover:bg-tint",
-                      )
-                    }
-                  >
-                    <Icon aria-hidden="true" className="size-4" />
-                    <span className="hidden md:inline">{label}</span>
-                    <span className="sr-only md:hidden">{label}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <LanguageToggle />
-          <AccountMenu />
-        </div>
+
+      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 lg:block">
+        <Sidebar docked />
+      </aside>
+
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-spine px-4 lg:hidden">
+        <Link to={routes.app} className="flex items-center gap-2 text-[15px] font-bold text-white">
+          <LogoMark className="size-7" />
+          <span>
+            {brand.name} <span className="text-brand-300">{brand.suffix}</span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          aria-expanded={drawerOpen}
+          aria-label={messages.app.nav.openMenu}
+          onClick={() => setDrawerOpen(true)}
+          className="rounded-lg p-2 text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-brand-300"
+        >
+          <Menu aria-hidden="true" className="size-5" />
+        </button>
       </header>
-      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
-        <Outlet />
-      </main>
-      <footer className="border-t border-line px-4 py-4 text-center text-xs text-ink-400">
-        <Disclaimer />
-      </footer>
+
+      {drawerOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button
+            type="button"
+            aria-label={messages.app.nav.closeMenu}
+            onClick={() => setDrawerOpen(false)}
+            className="absolute inset-0 bg-spine/60"
+          />
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] shadow-2xl">
+            <Sidebar docked={false} onNavigate={() => setDrawerOpen(false)} />
+            <button
+              type="button"
+              aria-label={messages.app.nav.closeMenu}
+              onClick={() => setDrawerOpen(false)}
+              className="absolute top-5 right-4 rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-brand-300"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 lg:py-10">
+          <Outlet />
+        </main>
+        <footer className="border-t border-line px-4 py-4 text-center text-xs text-ink-400">
+          <Disclaimer />
+        </footer>
+      </div>
     </div>
   );
 }

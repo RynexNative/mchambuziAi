@@ -1,6 +1,6 @@
 """English / Kiswahili / mixed detection from function words. Pure, no model download.
 
-Chanzo only needs to tell two languages apart, and their most frequent words do not overlap
+Mchambuzi AI only needs to tell two languages apart, and their most frequent words do not overlap
 ("the, of, and" vs "na, ya, kwa, katika"). Accuracy is measured in ADR 0003.
 """
 

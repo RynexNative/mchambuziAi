@@ -5,7 +5,7 @@ FRONTEND := cd frontend &&
 EVAL := cd eval &&
 # Candidates from CLAUDE.md section 6. Override: make benchmark BENCHMARK_MODELS="a b"
 BENCHMARK_MODELS ?= BAAI/bge-m3 sentence-transformers/LaBSE
-LOCAL_DB_URL := postgresql+psycopg://chanzo:chanzo@localhost:5432/chanzo
+LOCAL_DB_URL := postgresql+psycopg://mchambuzi:mchambuzi@localhost:5432/mchambuzi
 LOCAL_REDIS_URL := redis://localhost:6379/0
 
 .PHONY: help

@@ -32,7 +32,7 @@ from CLAUDE.md section 9 in code. Several small choices had to be made that CLAU
    dimension depends on the embedding model, which the Phase 0 benchmark will choose. The column
    arrives in Phase 3.
 8. **One backend image, three roles.** `migrate` (one-shot `alembic upgrade head`), `api` and
-   `worker` all run `chanzo-backend:dev` with different commands. The API starts only after
+   `worker` all run `mchambuzi-backend:dev` with different commands. The API starts only after
    migrations succeed.
 9. **Model names and thresholds have no defaults in code.** `Settings` refuses to start without
    them. Secrets default to empty and will be validated by the feature that uses them.

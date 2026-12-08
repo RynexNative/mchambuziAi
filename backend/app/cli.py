@@ -5,7 +5,7 @@
     python -m app.cli reindex-repository
     python -m app.cli prepare-models
 
-The password is read from CHANZO_ADMIN_PASSWORD, or asked for interactively.
+The password is read from MCHAMBUZI_ADMIN_PASSWORD, or asked for interactively.
 A platform admin runs the service: they create institutions (each with its first admin) in the
 web app. `create-admin` is a shortcut for setting up one institution without a platform admin.
 Re-index after changing SHINGLE_SIZE, MIN_MATCH_WORDS, SEMANTIC_MIN_WORDS or EMBEDDING_MODEL:
@@ -131,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         print(prepare_models())
         return 0
 
-    password = os.environ.get("CHANZO_ADMIN_PASSWORD") or getpass.getpass("Password: ")
+    password = os.environ.get("MCHAMBUZI_ADMIN_PASSWORD") or getpass.getpass("Password: ")
     try:
         if args.command == "create-platform-admin":
             print(create_platform_admin(args.email, password))

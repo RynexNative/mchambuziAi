@@ -1,8 +1,7 @@
 import { ArrowLeft, LoaderCircle, Play, Upload } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { documentsApi } from "../../api/endpoints";
-import { errorText } from "../../api/error-text";
+import { documentsApi, repositoryApi } from "../../api/endpoints";
 import { Alert, ErrorState, LoadingState } from "../../components/feedback/states";
 import { useToast } from "../../components/feedback/toast-context";
 import { Badge } from "../../components/ui/badge";
@@ -17,9 +16,10 @@ import { isInstitutionAdmin } from "../auth/roles";
 import { useMe } from "../auth/use-auth";
 import { DocumentAnalyses } from "./document-analyses";
 import { DocumentStatusBadge } from "./document-labels";
-import { pagesLabel, PROCESSING_POLL_MS } from "./document-format";
+import { documentPath, pagesLabel, PROCESSING_POLL_MS } from "./document-format";
 import { ExtractedText } from "./extracted-text";
 import { RepositoryToggle } from "./repository-toggle";
+import { StartAnalysisDialog } from "../analyses/start-analysis-dialog";
 import { UploadDialog } from "./upload-dialog";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -48,40 +48,35 @@ export function DocumentPage() {
     (signal) => documentsApi.get(documentId, { signal }),
     { pollEvery: (doc) => (doc.status === "uploaded" ? PROCESSING_POLL_MS : null) },
   );
+  // Library categories are an admin matter; lecturers never load them.
+  const admin = isInstitutionAdmin(me);
+  const categories = useResource(admin ? "library-categories" : null, (signal) =>
+    repositoryApi.categories({ signal }),
+  );
 
+  const checksLabel = isInstitutionAdmin(me) ? text.nav.documentsAdmin : text.nav.documents;
+  // A thesis uploaded straight into the thesis library belongs to the library page.
+  const library = document.data?.purpose === "library";
   const back = (
     <Link
-      to={routes.documents}
+      to={library ? routes.repository : routes.documents}
       className="inline-flex items-center gap-1 text-sm text-ink-400 hover:text-ink-950"
     >
       <ArrowLeft aria-hidden="true" className="size-4" />
-      {text.nav.documents}
+      {library ? text.nav.repository : checksLabel}
     </Link>
   );
 
   if (document.error) {
     return (
       <>
-        <PageHeader title={text.nav.documents} back={back} />
+        <PageHeader title={checksLabel} back={back} />
         <ErrorState error={document.error} onRetry={document.reload} />
       </>
     );
   }
   if (!document.data) return <LoadingState />;
   const doc = document.data;
-
-  const startAnalysis = async () => {
-    setStarting(true);
-    try {
-      const analysis = await documentsApi.startAnalysis(doc.id);
-      toast(text.document.started);
-      setAnalysesVersion((v) => v + 1);
-      navigate(routes.analysis(analysis.id));
-    } catch (caught) {
-      toast(errorText(caught, text.states), "error");
-      setStarting(false);
-    }
-  };
 
   return (
     <>
@@ -91,12 +86,19 @@ export function DocumentPage() {
         actions={
           <>
             {isInstitutionAdmin(me) && (
-              <RepositoryToggle document={doc} onChanged={document.setData} />
+              <RepositoryToggle
+                document={doc}
+                categories={categories.data}
+                onChanged={(changed) => {
+                  document.setData(changed);
+                  categories.reload(); // counts per category changed
+                }}
+              />
             )}
-            {doc.status === "extracted" && (
-              <Button size="md" busy={starting} onClick={startAnalysis}>
+            {doc.status === "extracted" && !library && (
+              <Button size="md" onClick={() => setStarting(true)}>
                 <Play aria-hidden="true" className="size-4" />
-                {starting ? text.document.starting : text.document.startAnalysis}
+                {text.document.startAnalysis}
               </Button>
             )}
           </>
@@ -104,7 +106,7 @@ export function DocumentPage() {
       />
 
       <Card className="mb-6 p-5">
-        <dl className="grid grid-cols-2 gap-5 md:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-6">
           <Fact label={text.document.file}>
             <span className="break-all">{doc.filename}</span>
           </Fact>
@@ -119,6 +121,11 @@ export function DocumentPage() {
               {doc.in_repository && <Badge tone="brand">{text.documents.inRepository}</Badge>}
             </span>
           </Fact>
+          {admin && doc.category_id && (
+            <Fact label={text.library.category}>
+              {categories.data?.find((c) => c.id === doc.category_id)?.name ?? "…"}
+            </Fact>
+          )}
         </dl>
       </Card>
 
@@ -149,10 +156,14 @@ export function DocumentPage() {
 
       {doc.status === "extracted" && (
         <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader title={text.document.analyses} />
-            <DocumentAnalyses documentId={doc.id} version={analysesVersion} />
-          </Card>
+          {library ? (
+            <Alert tone="info">{text.document.libraryNote}</Alert>
+          ) : (
+            <Card>
+              <CardHeader title={text.document.analyses} />
+              <DocumentAnalyses documentId={doc.id} version={analysesVersion} />
+            </Card>
+          )}
           <Card>
             <CardHeader
               title={text.document.text}
@@ -176,14 +187,28 @@ export function DocumentPage() {
         </div>
       )}
 
+      {starting && (
+        <StartAnalysisDialog
+          documentId={doc.id}
+          onClose={() => setStarting(false)}
+          onStarted={(analysis) => {
+            setAnalysesVersion((v) => v + 1);
+            navigate(routes.analysis(analysis.id));
+          }}
+        />
+      )}
+
       {reuploading && (
         <UploadDialog
-          upload={documentsApi.upload}
+          forRepository={library}
+          categories={categories.data}
+          defaultCategory={doc.category_id}
+          upload={library ? repositoryApi.upload : documentsApi.upload}
           onClose={() => setReuploading(false)}
           onUploaded={(uploaded) => {
             setReuploading(false);
             toast(text.upload.done);
-            navigate(routes.document(uploaded.id));
+            navigate(documentPath(uploaded));
           }}
         />
       )}

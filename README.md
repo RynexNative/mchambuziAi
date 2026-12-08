@@ -1,7 +1,7 @@
-# Chanzo
+# Mchambuzi AI
 
 AI-assisted similarity checking for academic work in English and Kiswahili.
-Chanzo assists human reviewers. It never decides whether plagiarism took place.
+Mchambuzi AI assists human reviewers. It never decides whether plagiarism took place.
 
 See [CLAUDE.md](CLAUDE.md) for the full project brief, and [docs/decisions/](docs/decisions/)
 for architecture decisions.

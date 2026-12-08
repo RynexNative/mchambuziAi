@@ -24,7 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the API application."""
     settings = settings or get_settings()
     configure_logging(settings.log_level)
-    app = FastAPI(title="Chanzo API", version=__version__)
+    app = FastAPI(title="Mchambuzi AI API", version=__version__)
     add_cors(app, settings.cors_origins)
     app.include_router(api_router)
     return app

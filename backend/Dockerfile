@@ -24,10 +24,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-swa \
         libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
-RUN useradd --system --create-home --uid 1000 chanzo \
-    && mkdir -p /data/uploads /data/models && chown chanzo /data/uploads /data/models
+RUN useradd --system --create-home --uid 1000 mchambuzi \
+    && mkdir -p /data/uploads /data/models && chown mchambuzi /data/uploads /data/models
 COPY --from=deps /opt/venv /opt/venv
-COPY --chown=chanzo . .
-USER chanzo
+COPY --chown=mchambuzi . .
+USER mchambuzi
 EXPOSE 8000
 CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

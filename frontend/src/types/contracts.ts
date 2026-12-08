@@ -11,6 +11,8 @@ export type MimeType =
   "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export type Language = "en" | "sw" | "mixed";
 export type DocumentStatus = "uploaded" | "extracted" | "failed";
+/** Why it was uploaded, fixed at upload: to be checked, or straight into the thesis library. */
+export type DocumentPurpose = "check" | "library";
 export type SectionKind =
   "title_page" | "toc" | "abstract" | "body" | "references" | "appendix" | "other";
 export type SourceType =
@@ -28,7 +30,9 @@ export interface Document {
   uploaded_by: UUID;
   institution_id: UUID | null;
   language: Language | null;
-  in_repository: boolean;
+  purpose: DocumentPurpose;
+  in_repository: boolean; // currently a comparison source (the thesis library)
+  category_id: UUID | null; // its thesis-library category while in_repository
   status: DocumentStatus;
   created_at: ISODateTime;
   // Ingestion details (added in Phase 1)

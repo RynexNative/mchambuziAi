@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import re
+import uuid
 from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.detection.scoring import SCORING_VERDICTS
 from app.models.analysis import Analysis
 from app.models.document import Document
 from app.models.match import Match
@@ -29,6 +31,18 @@ def excluded_count(session: Session, analysis: Analysis) -> int:
     )
 
 
+def passage_numbers(session: Session, analysis: Analysis) -> dict[uuid.UUID, int]:
+    """Numbered like the web report's comments: every match the AI did not set aside, in
+    document order; one the reviewer excluded keeps its number."""
+    rows = session.execute(
+        select(Match.id, Match.verdict)
+        .where(Match.analysis_id == analysis.id)
+        .order_by(Match.start_char, Match.end_char, Match.id)
+    ).all()
+    kept = [match_id for match_id, verdict in rows if verdict in SCORING_VERDICTS]
+    return {match_id: number for number, match_id in enumerate(kept, start=1)}
+
+
 def pdf_filename(document_filename: str) -> str:
     """ASCII-only, so it is safe in a Content-Disposition header."""
     stem = document_filename.rsplit(".", 1)[0]
@@ -47,5 +61,7 @@ def export_pdf(session: Session, analysis: Analysis, now: datetime) -> tuple[byt
         analysed_at=analysis.completed_at,
         generated_at=now,
         excluded_by_reviewer=excluded_count(session, analysis),
+        passage_numbers=passage_numbers(session, analysis),
+        reference=str(analysis.id)[:8],
     )
     return render_pdf(report), pdf_filename(document.filename)

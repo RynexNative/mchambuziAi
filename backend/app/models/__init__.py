@@ -9,6 +9,7 @@ from app.models.embedding import SentenceEmbedding
 from app.models.external_cache import ExternalCache
 from app.models.fingerprint import ChunkFingerprint
 from app.models.institution import Institution
+from app.models.library_category import LibraryCategory
 from app.models.match import Match
 from app.models.section import Section
 from app.models.user import User
@@ -22,6 +23,7 @@ __all__ = [
     "Document",
     "ExternalCache",
     "Institution",
+    "LibraryCategory",
     "Match",
     "Section",
     "SentenceEmbedding",

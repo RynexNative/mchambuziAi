@@ -5,6 +5,7 @@
 import type {
   ActivityAction,
   ActivityEvent,
+  Dashboard,
   InstitutionCreate,
   InstitutionCreated,
   InstitutionStats,
@@ -29,6 +30,7 @@ import type {
   SourceExclusion,
   UUID,
 } from "../types/contracts";
+import type { CategoryInput, LibraryCategory } from "../types/library";
 import { request, requestFile } from "./client";
 import { uploadWithProgress } from "./upload";
 
@@ -60,7 +62,12 @@ export const documentsApi = {
     uploadWithProgress<Document>("/documents", form, onProgress, signal),
   analyses: (id: UUID, { signal }: Signal = {}) =>
     request<Analysis[]>(`/documents/${id}/analyses`, { signal }),
-  startAnalysis: (id: UUID) => request<Analysis>(`/documents/${id}/analyses`, { method: "POST" }),
+  /** Without `categoryIds` the whole thesis library is compared; with them, only those categories. */
+  startAnalysis: (id: UUID, categoryIds?: UUID[]) =>
+    request<Analysis>(`/documents/${id}/analyses`, {
+      method: "POST",
+      json: categoryIds?.length ? { category_ids: categoryIds } : {},
+    }),
 };
 
 export const analysesApi = {
@@ -95,12 +102,29 @@ export async function allMatches(id: UUID, signal?: AbortSignal): Promise<Match[
 // --- Repository (institution admins) ---------------------------------------------------------
 
 export const repositoryApi = {
-  list: (query: { offset: number; limit: number }, { signal }: Signal = {}) =>
-    request<Document[]>("/repository/documents", { query, signal }),
+  list: (query: { offset: number; limit: number; category_id?: UUID }, { signal }: Signal = {}) =>
+    request<Document[]>("/repository/documents", { query: { ...query }, signal }),
+  /** The form must carry `category_id`: every library document belongs to a category. */
   upload: (form: FormData, onProgress: (fraction: number) => void, signal?: AbortSignal) =>
     uploadWithProgress<Document>("/repository/documents", form, onProgress, signal),
-  add: (id: UUID) => request<Document>(`/repository/documents/${id}`, { method: "POST" }),
+  add: (id: UUID, categoryId: UUID) =>
+    request<Document>(`/repository/documents/${id}`, {
+      method: "POST",
+      json: { category_id: categoryId },
+    }),
+  move: (id: UUID, categoryId: UUID) =>
+    request<Document>(`/repository/documents/${id}`, {
+      method: "PATCH",
+      json: { category_id: categoryId },
+    }),
   remove: (id: UUID) => request<void>(`/repository/documents/${id}`, { method: "DELETE" }),
+  categories: ({ signal }: Signal = {}) =>
+    request<LibraryCategory[]>("/repository/categories", { signal }),
+  createCategory: (body: CategoryInput) =>
+    request<LibraryCategory>("/repository/categories", { method: "POST", json: body }),
+  updateCategory: (id: UUID, body: CategoryInput) =>
+    request<LibraryCategory>(`/repository/categories/${id}`, { method: "PATCH", json: body }),
+  deleteCategory: (id: UUID) => request<void>(`/repository/categories/${id}`, { method: "DELETE" }),
 };
 
 // --- People, activity and statistics ---------------------------------------------------------
@@ -137,6 +161,9 @@ export const activityApi = {
     request<Page<ActivityEvent>>("/activity", { query: { ...query }, signal }),
   stats: (months: number, { signal }: Signal = {}) =>
     request<InstitutionStats>("/stats", { query: { months }, signal }),
+  /** The signed-in person's own work (lecturers and admins). */
+  dashboard: (months: number, { signal }: Signal = {}) =>
+    request<Dashboard>("/dashboard", { query: { months }, signal }),
 };
 
 // --- Institutions (platform admins) ----------------------------------------------------------

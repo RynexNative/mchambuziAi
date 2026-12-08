@@ -83,3 +83,16 @@ class FakeLLM:
             raise LLMError("fake provider is down")
         answer = self._respond(system, user)
         return answer if isinstance(answer, str) else json.dumps(answer)
+
+    def calls_for(self, prompt: str) -> list[tuple[str, str]]:
+        """Calls of one prompt: "verify", "queries" or "summary"."""
+        marker = PROMPT_MARKERS[prompt]
+        return [(s, u) for s, u in self.calls if marker in s]
+
+
+# A phrase only that prompt's system message contains.
+PROMPT_MARKERS = {
+    "verify": "You decide what kind of similarity it is",
+    "queries": "write search queries",
+    "summary": "Write a short overview",
+}

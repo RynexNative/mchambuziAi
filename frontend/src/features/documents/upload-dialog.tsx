@@ -3,7 +3,7 @@ import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { errorText } from "../../api/error-text";
 import { Alert } from "../../components/feedback/states";
-import { TextField } from "../../components/form/fields";
+import { SelectField, TextField } from "../../components/form/fields";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { useMessages } from "../../i18n/use-language";
@@ -11,6 +11,7 @@ import { cn } from "../../lib/cn";
 import { config } from "../../lib/config";
 import { fill, formatBytes } from "../../lib/format";
 import type { Document } from "../../types/contracts";
+import type { LibraryCategory } from "../../types/library";
 import {
   ACCEPT_ATTRIBUTE,
   fileProblem,
@@ -27,16 +28,21 @@ type Upload = (
 
 /**
  * Pick or drop a PDF/DOCX, give it a title, and upload it with a progress bar.
- * Used for both ordinary uploads and repository uploads (`forRepository`).
+ * Used for both ordinary uploads and thesis-library uploads (`forRepository`), which also
+ * need a category from `categories` (preselected: `defaultCategory`).
  */
 export function UploadDialog({
   upload,
   forRepository = false,
+  categories = [],
+  defaultCategory,
   onUploaded,
   onClose,
 }: {
   upload: Upload;
   forRepository?: boolean;
+  categories?: LibraryCategory[];
+  defaultCategory?: string | null;
   onUploaded: (document: Document) => void;
   onClose: () => void;
 }) {
@@ -46,6 +52,10 @@ export function UploadDialog({
   const abortRef = useRef<AbortController | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
+  const [category, setCategory] = useState(
+    defaultCategory ?? (categories.length === 1 ? categories[0].id : ""),
+  );
+  const needsCategory = forRepository && !category;
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,9 +79,10 @@ export function UploadDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!file) return;
+    if (!file || needsCategory) return;
     const form = new FormData();
     form.append("file", file);
+    if (forRepository) form.append("category_id", category);
     if (title.trim()) form.append("title", title.trim());
     const controller = new AbortController();
     abortRef.current = controller;
@@ -106,7 +117,12 @@ export function UploadDialog({
           <Button variant="outline" onClick={close}>
             {messages.actions.cancel}
           </Button>
-          <Button type="submit" form="upload-form" busy={uploading} disabled={!file}>
+          <Button
+            type="submit"
+            form="upload-form"
+            busy={uploading}
+            disabled={!file || needsCategory}
+          >
             {uploading
               ? fill(text.uploading, { percent: Math.round(progress * 100) })
               : text.submit}
@@ -115,6 +131,24 @@ export function UploadDialog({
       }
     >
       <form id="upload-form" onSubmit={submit} className="flex flex-col gap-4">
+        {forRepository && (
+          <SelectField
+            label={messages.library.chooseCategory}
+            hint={messages.library.chooseCategoryHint}
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            required
+          >
+            <option value="" disabled>
+              —
+            </option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <div
           onDragOver={(event) => {
             event.preventDefault();

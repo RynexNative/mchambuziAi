@@ -16,7 +16,7 @@ export function SiteFooter() {
   return (
     <footer className="flex flex-col gap-4 px-6 py-6 text-xs text-ink-600 sm:flex-row sm:items-center sm:justify-between sm:px-4">
       <p className="flex items-center gap-2">
-        <LogoMark className="size-5 rounded-md [&>svg]:size-3" />
+        <LogoMark className="size-5" />
         <span>
           © {COPYRIGHT_YEAR} {brandFullName} · <Disclaimer />
         </span>

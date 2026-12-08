@@ -5,17 +5,20 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.models.analysis import Analysis
 from app.workers.analysis import GENERIC_ERROR, run_analysis
 from tests.unit.api.corpus import COPIED, OWN_TEXT, REFERENCE, REPOSITORY_TEXT, ingest, thesis
+from tests.unit.api.library import category_id
 from tests.unit.fakes import FakeEmbedder, FakeLLM
 
 ADMIN = "admin@example.ac.tz"
 LECTURER = "mhadhiri@example.ac.tz"
 
 
-def add_repository_document(client, headers, db, settings, paragraphs=REPOSITORY_TEXT) -> str:
+def add_repository_document(
+    client, headers, db, settings, paragraphs=REPOSITORY_TEXT, category="Elimu"
+) -> str:
     response = client.post(
         "/repository/documents",
         files={"file": ("zamani.docx", thesis(paragraphs))},
-        data={"title": "Tasnifu ya Zamani"},
+        data={"title": "Tasnifu ya Zamani", "category_id": category_id(client, headers, category)},
         headers=headers,
     )
     assert response.status_code == 201, response.text
@@ -96,7 +99,7 @@ def test_copied_passage_is_found(
     with db() as session:  # re-running the job replaces matches
         run_analysis(session, uuid.UUID(analysis["id"]), FakeEmbedder, lambda: llm)
     assert len(matches(client, headers, analysis["id"])) == len(found)
-    assert llm.calls == []  # exact copies are never sent to the LLM
+    assert llm.calls_for("verify") == []  # exact copies are never sent to the LLM
 
 
 def test_clean_document_and_cited_references_give_no_matches(
@@ -141,6 +144,52 @@ def test_repository_scope(client, make_user, login, db, api_settings) -> None:
         session.commit()
         run_analysis(session, analysis.id, FakeEmbedder)
     assert matches(client, headers, started["id"])
+
+
+def test_an_analysis_can_be_narrowed_to_library_categories(
+    client, make_user, login, db, api_settings
+) -> None:
+    make_user(ADMIN, role="admin")
+    make_user(LECTURER)
+    admin = login(ADMIN)
+    add_repository_document(client, admin, db, api_settings, category="Kilimo")
+    elimu = category_id(client, admin, "Elimu")
+    kilimo = category_id(client, admin, "Kilimo")
+    headers = login(LECTURER)
+    names = [c["name"] for c in client.get("/repository/categories", headers=headers).json()]
+    assert names == ["Elimu", "Kilimo"]  # lecturers can read them to choose
+    document_id = submit(client, headers, db, api_settings, [COPIED, *OWN_TEXT])
+
+    def narrowed(ids: list[str]) -> dict:
+        response = client.post(
+            f"/documents/{document_id}/analyses", json={"category_ids": ids}, headers=headers
+        )
+        assert response.status_code == 201, response.text
+        with db() as session:
+            run_analysis(session, uuid.UUID(response.json()["id"]), FakeEmbedder)
+        return client.get(f"/analyses/{response.json()['id']}", headers=headers).json()
+
+    whole = analyse(client, headers, db, document_id)
+    assert whole["config_snapshot"]["library_categories"] is None
+    assert matches(client, headers, whole["id"])
+
+    elimu_only = narrowed([elimu])
+    assert elimu_only["config_snapshot"]["library_categories"] == [{"id": elimu, "name": "Elimu"}]
+    assert elimu_only["config_snapshot"]["repository_documents"] == 0
+    assert matches(client, headers, elimu_only["id"]) == []  # the copy is in Kilimo
+
+    both = narrowed([kilimo, elimu, kilimo])
+    assert [c["name"] for c in both["config_snapshot"]["library_categories"]] == [
+        "Elimu",
+        "Kilimo",
+    ]
+    assert matches(client, headers, both["id"])
+
+    url = f"/documents/{document_id}/analyses"
+    unknown = client.post(url, json={"category_ids": [str(uuid.uuid4())]}, headers=headers)
+    assert unknown.status_code == 404
+    empty = client.post(url, json={"category_ids": []}, headers=headers)
+    assert empty.status_code == 422
 
 
 def test_analysis_access_and_preconditions(client, make_user, login, db, api_settings) -> None:

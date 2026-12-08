@@ -24,6 +24,13 @@ class DocumentStatus(StrEnum):
     FAILED = "failed"
 
 
+class DocumentPurpose(StrEnum):
+    """Why a document was uploaded. Fixed at upload; never changes."""
+
+    CHECK = "check"  # to be checked: Documents, dashboards and usage statistics
+    LIBRARY = "library"  # straight into the thesis library: a comparison source only
+
+
 class SectionKind(StrEnum):
     TITLE_PAGE = "title_page"
     TOC = "toc"
@@ -90,6 +97,10 @@ class ActivityAction(StrEnum):
     REPORT_EXPORTED = "report_exported"
     REPOSITORY_ADDED = "repository_added"
     REPOSITORY_REMOVED = "repository_removed"
+    REPOSITORY_MOVED = "repository_moved"  # a library document moved to another category
+    CATEGORY_CREATED = "category_created"
+    CATEGORY_UPDATED = "category_updated"
+    CATEGORY_DELETED = "category_deleted"
 
 
 ACCOUNT_ACTIONS = frozenset(

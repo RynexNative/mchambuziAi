@@ -136,9 +136,9 @@ def test_admin_cannot_lock_themselves_out(client, make_user, login) -> None:
 
 
 def test_institution_keeps_one_active_admin(client, make_user, login) -> None:
-    make_user("root@chanzo.example", role=UserRole.PLATFORM_ADMIN, institution=None)
+    make_user("root@mchambuzi.example", role=UserRole.PLATFORM_ADMIN, institution=None)
     only_admin = make_user("admin@example.ac.tz", role=UserRole.ADMIN)
-    platform = login("root@chanzo.example")
+    platform = login("root@mchambuzi.example")
     response = client.patch(f"/users/{only_admin.id}", json={"role": "lecturer"}, headers=platform)
     assert response.status_code == 409
 
@@ -165,9 +165,9 @@ def test_password_reset_ends_sessions(client, make_user, login) -> None:
 
 
 def test_register_with_full_name_and_platform_rules(client, make_user, login) -> None:
-    make_user("root@chanzo.example", role=UserRole.PLATFORM_ADMIN, institution=None)
+    make_user("root@mchambuzi.example", role=UserRole.PLATFORM_ADMIN, institution=None)
     lecturer = make_user("mhadhiri@example.ac.tz", institution="UDSM")
-    platform = login("root@chanzo.example")
+    platform = login("root@mchambuzi.example")
     new = {"email": "mpya@example.ac.tz", "password": NEW_PASSWORD, "full_name": "Juma Ali"}
 
     assert client.post("/auth/register", json=new, headers=platform).status_code == 422
@@ -182,10 +182,10 @@ def test_register_with_full_name_and_platform_rules(client, make_user, login) ->
 
 
 def test_suspended_institution_logs_everyone_out(client, make_user, login) -> None:
-    make_user("root@chanzo.example", role=UserRole.PLATFORM_ADMIN, institution=None)
+    make_user("root@mchambuzi.example", role=UserRole.PLATFORM_ADMIN, institution=None)
     lecturer = make_user("mhadhiri@example.ac.tz")
     token = login("mhadhiri@example.ac.tz")
-    platform = login("root@chanzo.example")
+    platform = login("root@mchambuzi.example")
 
     suspended = client.patch(
         f"/platform/institutions/{lecturer.institution_id}",

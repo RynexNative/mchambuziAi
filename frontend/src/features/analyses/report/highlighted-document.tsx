@@ -4,22 +4,23 @@ import { cn } from "../../../lib/cn";
 import type { Match } from "../../../types/contracts";
 import { segmentText } from "../../documents/text-segments";
 import { HIGHLIGHT } from "./match-styles";
-import { strongestType } from "./report-model";
+import { countsTowardScore, strongestType } from "./report-model";
 
 /**
- * The submitted text with matched passages highlighted. Each highlight carries the number of
- * its source; clicking it opens that match. Overlapping matches show the strongest type.
+ * The submitted text with matched passages highlighted. Each passage starts with the number of
+ * its margin comment; clicking the highlight opens that comment. Overlapping matches show the
+ * strongest type.
  */
 export const HighlightedDocument = memo(function HighlightedDocument({
   text,
   matches,
-  sourceNumber,
+  commentNumber,
   selectedId,
   onSelect,
 }: {
   text: string;
   matches: Match[];
-  sourceNumber: (match: Match) => number | null;
+  commentNumber: (match: Match) => number | null;
   selectedId: string | null;
   onSelect: (match: Match) => void;
 }) {
@@ -39,24 +40,29 @@ export const HighlightedDocument = memo(function HighlightedDocument({
   }, [matches]);
 
   return (
-    <div className="font-serif text-[15px] leading-8 whitespace-pre-wrap text-ink-800">
+    <div className="font-serif text-[15.5px] leading-[1.9] whitespace-pre-wrap text-ink-800 hyphens-auto">
       {segments.map((segment) => {
         if (segment.covering.length === 0) return <span key={segment.start}>{segment.text}</span>;
         const type = strongestType(segment.covering) ?? "paraphrase";
         const primary = segment.covering.find((m) => m.match_type === type) ?? segment.covering[0];
         const isSelected = segment.covering.some((m) => m.id === selectedId);
+        // Only excluded or set-aside matches here: shown, but they do not count.
+        const muted = !segment.covering.some(countsTowardScore);
         const opening = segment.covering.filter((m) => startsAt.get(m.id) === segment.start);
-        const numbers = [
-          ...new Set(opening.map(sourceNumber).filter((n): n is number => n !== null)),
-        ];
+        const numbers = opening.map(commentNumber).filter((n): n is number => n !== null);
         return (
           <span key={segment.start}>
             {opening.map((m) => (
               <span key={m.id} id={`hl-${m.id}`} className="scroll-mt-28" />
             ))}
             {numbers.length > 0 && (
-              <sup className="mr-0.5 font-sans text-[10px] font-bold text-brand-700">
-                [{numbers.join(",")}]
+              <sup
+                className={cn(
+                  "mr-0.5 rounded px-1 py-px font-sans text-[10px] font-bold",
+                  isSelected ? "bg-brand-600 text-white" : "bg-tint text-brand-700",
+                )}
+              >
+                {numbers.join(",")}
               </sup>
             )}
             <mark
@@ -73,7 +79,8 @@ export const HighlightedDocument = memo(function HighlightedDocument({
               className={cn(
                 "cursor-pointer rounded-sm text-ink-950 underline decoration-2 underline-offset-4",
                 HIGHLIGHT[type],
-                isSelected && "outline-2 outline-offset-1 outline-brand-500",
+                muted && "bg-transparent decoration-1",
+                isSelected && "outline-2 outline-offset-2 outline-brand-500",
               )}
             >
               {segment.text}

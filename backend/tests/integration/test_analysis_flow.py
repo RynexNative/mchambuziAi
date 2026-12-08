@@ -28,6 +28,7 @@ from app.workers import analysis as analysis_worker
 from app.workers import embeddings as embedding_worker
 from app.workers.queue import ANALYSIS_QUEUE, INGESTION_QUEUE, get_queue, get_redis
 from tests.unit.api.corpus import COPIED, OWN_TEXT, REPOSITORY_TEXT, thesis
+from tests.unit.api.library import category_id
 from tests.unit.api.test_semantic_analysis import SAME_MEANING, SOURCE_EN, TRANSLATED_SW
 from tests.unit.fakes import FakeEmbedder, FakeLLM
 
@@ -95,6 +96,7 @@ def test_copied_passage_is_detected_end_to_end(emails: tuple[str, str]) -> None:
     source = client.post(
         "/repository/documents",
         files={"file": ("zamani.docx", thesis(REPOSITORY_TEXT))},
+        data={"category_id": category_id(client, admin)},
         headers=admin,
     ).json()
     submission = client.post(
@@ -131,6 +133,7 @@ def test_translation_is_found_through_pgvector(emails: tuple[str, str]) -> None:
     source = client.post(
         "/repository/documents",
         files={"file": ("source.docx", thesis(SOURCE_EN))},
+        data={"category_id": category_id(client, admin)},
         headers=admin,
     ).json()
     submission = client.post(

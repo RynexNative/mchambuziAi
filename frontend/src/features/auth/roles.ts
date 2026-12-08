@@ -8,5 +8,5 @@ export const worksWithDocuments = (me: Me): boolean => me.role !== "platform_adm
 
 /** Where each role lands after login. */
 export function homePath(role: UserRole): string {
-  return role === "platform_admin" ? routes.institutions : routes.documents;
+  return role === "platform_admin" ? routes.institutions : routes.dashboard;
 }

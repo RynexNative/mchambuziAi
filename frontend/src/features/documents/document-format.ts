@@ -1,6 +1,14 @@
 import type { AppMessages } from "../../i18n/messages/app-en";
 import { fill, formatNumber } from "../../lib/format";
+import { routes } from "../../lib/routes";
 import type { Document } from "../../types/contracts";
+
+/** Where a document opens: theses uploaded straight into the library live under the library. */
+export function documentPath(document: Pick<Document, "id" | "purpose">): string {
+  return document.purpose === "library"
+    ? routes.libraryDocument(document.id)
+    : routes.document(document.id);
+}
 
 /** "12 pages (3 read by OCR)"; DOCX files have no pages, so "—". */
 export function pagesLabel(

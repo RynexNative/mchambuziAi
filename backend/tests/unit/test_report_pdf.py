@@ -101,17 +101,29 @@ def test_coverage_reports_skipped_sources_and_missing_ai() -> None:
             "verification_result": {"status": "unavailable"},
         }
     )
-    assert lines[0] == "Institution repository: 12 documents."
+    assert lines[0] == "Thesis library: 12 documents (the whole library)."
     assert lines[1] == "Open academic sources: crossref 4 works, openalex skipped (unavailable)."
     assert lines[2].startswith("AI review: unavailable")
     assert lines[3] == "Paywalled journal full text is not covered."
 
 
-def test_html_escapes_document_text_and_shows_the_disclaimer() -> None:
+def test_coverage_names_the_categories_an_analysis_was_narrowed_to() -> None:
+    lines = coverage_lines(
+        {
+            "repository_documents": 3,
+            "library_categories": [{"id": "x", "name": "Elimu"}, {"id": "y", "name": "Kilimo"}],
+        }
+    )
+    assert lines[0].startswith("Thesis library: 3 documents, only in the categories Elimu, Kilimo.")
+    assert "other categories cannot appear" in lines[0]
+
+
+def test_html_escapes_document_text() -> None:
     html = render_html(pdf_report(a_report(a_match("10.1/a", SourceType.OPENALEX, TEXT))))
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;" in html
-    assert html.count(REPORT_DISCLAIMER) == 2  # running footer + header
+    assert REPORT_DISCLAIMER not in html  # left out of the PDF by decision (CLAUDE.md principle 1)
+    assert "similarity report" not in html.lower()  # the owner asked for the label to go
     assert "Adjusted by the reviewer: 2 match(es) excluded." in html
     for word in ("guilty", "cheated"):
         assert word not in html.lower()
@@ -122,3 +134,42 @@ def test_pdf_filename_is_header_safe() -> None:
         "similarity-report-Tasnifu-ya-Mwaka-2024-final.pdf"
     )
     assert pdf_filename("ŝŝ.pdf") == "similarity-report-document.pdf"
+
+
+def test_the_ai_overview_is_shown_and_says_when_the_score_changed() -> None:
+    report = a_report(a_match("10.1/a", SourceType.OPENALEX))
+    summary = {
+        "status": "completed",
+        "model": "gemma3:27b",
+        "overview": "Similarity comes from one <b>source</b>.",
+        "points": ["Check passage 1."],
+        "similarity_percent": report.similarity_percent,
+    }
+    html = render_html(pdf_report(report, {"summary": summary}))
+    assert "AI overview" in html
+    assert "&lt;b&gt;source&lt;/b&gt;" in html
+    assert "Check passage 1." in html
+    assert "gemma3:27b" in html
+    assert "has changed the report since" not in html
+
+    changed = {**summary, "similarity_percent": report.similarity_percent + 10}
+    assert "has changed the report since" in render_html(pdf_report(report, {"summary": changed}))
+    for status in ("unavailable", "invalid", "not_needed"):
+        html = render_html(pdf_report(report, {"summary": {**summary, "status": status}}))
+        assert "AI overview" not in html
+
+
+def test_every_passage_has_a_numbered_comment() -> None:
+    match = a_match("10.1/a", SourceType.OPENALEX)
+    [passage] = pdf_report(a_report(match)).passages
+    assert passage.number == 1
+    assert passage.note  # the AI explanation, or a note from the automatic check
+    assert passage.note_by_ai == (match.explanation is not None)
+
+
+def test_only_the_percentages_are_in_colour() -> None:
+    html = render_html(pdf_report(a_report(a_match("10.1/a", SourceType.OPENALEX))))
+    assert 'class="score-value"' in html  # red in the stylesheet, whatever the score
+    assert 'class="seg' not in html
+    for key in ("exact", "paraphrase", "translation"):  # each share has its swatch colour
+        assert f'<tr class="{key}">' in html

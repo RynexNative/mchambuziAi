@@ -2,7 +2,7 @@
  * Accounts, institutions and the activity log (ADR 0008). Not part of the CLAUDE.md contracts.
  * Mirrors backend/app/schemas/auth.py, institution.py and activity.py.
  */
-import type { ISODateTime, UUID } from "./contracts";
+import type { AnalysisStatus, ISODateTime, UUID } from "./contracts";
 
 export type UserRole = "lecturer" | "admin" | "platform_admin";
 /** Roles the API can give; platform admins are created with the CLI only. */
@@ -76,7 +76,11 @@ export type ActivityAction =
   | "source_included"
   | "report_exported"
   | "repository_added"
-  | "repository_removed";
+  | "repository_removed"
+  | "repository_moved"
+  | "category_created"
+  | "category_updated"
+  | "category_deleted";
 
 export interface ActivityEvent {
   id: UUID;
@@ -119,6 +123,40 @@ export interface MonthUsage {
 export interface InstitutionStats {
   totals: UsageTotals;
   users: UserUsage[];
+  months: MonthUsage[];
+}
+
+/** GET /dashboard: the signed-in person's own work (backend/app/schemas/dashboard.py). */
+export interface DashboardTotals {
+  documents: number;
+  analyses: number;
+  in_progress: number;
+  not_analysed: number;
+}
+
+export interface DashboardAnalysis {
+  analysis_id: UUID;
+  document_id: UUID;
+  document_title: string;
+  status: AnalysisStatus;
+  progress: number;
+  stage: string | null;
+  created_at: ISODateTime;
+  completed_at: ISODateTime | null;
+  similarity_percent: number | null; // completed analyses only
+}
+
+export interface DashboardDocument {
+  document_id: UUID;
+  title: string;
+  created_at: ISODateTime;
+}
+
+export interface Dashboard {
+  totals: DashboardTotals;
+  in_progress: DashboardAnalysis[]; // oldest first
+  recent: DashboardAnalysis[]; // completed or failed, newest first
+  not_analysed: DashboardDocument[]; // newest first
   months: MonthUsage[];
 }
 

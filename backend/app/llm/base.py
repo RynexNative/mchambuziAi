@@ -1,6 +1,6 @@
 """LLM interface (CLAUDE.md principle 6: providers are swappable by configuration).
 
-Every Chanzo call to an LLM asks for one JSON object that matches a schema. Providers only
+Every Mchambuzi AI call to an LLM asks for one JSON object that matches a schema. Providers only
 transport the request; `ask_json` validates the answer with Pydantic and retries once on invalid
 output (CLAUDE.md section 6), so that rule lives in one place for every provider.
 """

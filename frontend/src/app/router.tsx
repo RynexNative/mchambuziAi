@@ -1,13 +1,14 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import { AccountPage } from "../features/account/account-page";
 import { ActivityPage } from "../features/admin/activity-page";
-import { OverviewPage } from "../features/admin/overview-page";
 import { PeoplePage } from "../features/admin/people/people-page";
 import { RepositoryPage } from "../features/admin/repository-page";
 import { AnalysisPage } from "../features/analyses/analysis-page";
+import { DashboardPage } from "../features/dashboard/dashboard-page";
 import { AppIndex, RequireAuth, RequireRole } from "../features/auth/guards";
 import { LoginPage } from "../features/auth/login-page";
 import { isInstitutionAdmin, isPlatformAdmin, worksWithDocuments } from "../features/auth/roles";
+import { routes } from "../lib/routes";
 import { DocumentPage } from "../features/documents/document-page";
 import { DocumentsPage } from "../features/documents/documents-page";
 import { LandingPage } from "../features/landing/landing-page";
@@ -29,6 +30,14 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { index: true, element: <AppIndex /> },
+          {
+            path: "dashboard",
+            element: (
+              <RequireRole allow={worksWithDocuments}>
+                <DashboardPage />
+              </RequireRole>
+            ),
+          },
           {
             path: "documents",
             element: (
@@ -62,6 +71,14 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: "repository/:documentId",
+            element: (
+              <RequireRole allow={isInstitutionAdmin}>
+                <DocumentPage />
+              </RequireRole>
+            ),
+          },
+          {
             path: "people",
             element: (
               <RequireRole allow={manager}>
@@ -77,14 +94,8 @@ export const router = createBrowserRouter([
               </RequireRole>
             ),
           },
-          {
-            path: "overview",
-            element: (
-              <RequireRole allow={isInstitutionAdmin}>
-                <OverviewPage />
-              </RequireRole>
-            ),
-          },
+          // The Overview page is now the institution part of the admin dashboard.
+          { path: "overview", element: <Navigate to={routes.dashboard} replace /> },
           {
             path: "institutions",
             element: (

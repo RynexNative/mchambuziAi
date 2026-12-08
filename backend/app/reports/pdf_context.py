@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from app.domain.enums import MatchType, SourceType, Verdict
 from app.schemas.match import MatchRead
@@ -28,7 +29,7 @@ VERDICT_LABELS: Mapping[Verdict, str] = {
     Verdict.FALSE_MATCH: "AI assessment: not a real match",
 }
 SOURCE_TYPE_LABELS: Mapping[SourceType, str] = {
-    SourceType.REPOSITORY: "Institution repository",
+    SourceType.REPOSITORY: "Thesis library",
     SourceType.OPENALEX: "OpenAlex",
     SourceType.CROSSREF: "Crossref",
     SourceType.CORE: "CORE",
@@ -36,6 +37,7 @@ SOURCE_TYPE_LABELS: Mapping[SourceType, str] = {
     SourceType.WEB: "Web",
 }
 NOT_COVERED = "Paywalled journal full text is not covered."
+TYPE_ORDER = (MatchType.EXACT, MatchType.PARAPHRASE, MatchType.TRANSLATION)
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,16 @@ class PdfPassage:
     submitted_text: str
     source_text: str
     explanation: str | None  # AI-written; shown as such
+    number: int | None = None  # the web report's comment number
+    note: str = ""  # the AI explanation, or a note from the automatic check
+    note_by_ai: bool = False
+
+
+@dataclass(frozen=True)
+class PdfTypeShare:
+    key: str
+    label: str
+    percent: float
 
 
 @dataclass(frozen=True)
@@ -75,6 +87,16 @@ class PdfReport:
     coverage: list[str]
     settings: list[str]
     disclaimer: str
+    overview: PdfOverview | None = None
+    types: list[PdfTypeShare] | None = None
+    reference: str = ""  # short analysis id, to find the analysis again
+
+
+@dataclass(frozen=True)
+class PdfOverview:
+    text: str
+    points: list[str]
+    note: str  # who wrote it, and whether the score has changed since
 
 
 def source_link(source_type: SourceType, ref: str) -> str | None:
@@ -104,27 +126,55 @@ def to_pdf_source(number: int, source: SourceSummary) -> PdfSource:
     )
 
 
-def to_pdf_passage(match: MatchRead, source_number: int, text: str) -> PdfPassage:
+def passage_note(match: MatchRead, submitted: str) -> str:
+    """What the margin comment of the web report says when the AI wrote nothing."""
+    if match.match_type == MatchType.EXACT:
+        return f"These {len(submitted.split())} words appear word for word in the source."
+    return (
+        f"The meaning is {round(match.similarity * 100)}% similar to the source. The AI did "
+        "not review this passage; compare the two yourself."
+    )
+
+
+def to_pdf_passage(
+    match: MatchRead, source_number: int, text: str, number: int | None = None
+) -> PdfPassage:
+    submitted = text[match.start_char : match.end_char]
     return PdfPassage(
         source_number=source_number,
         match_type=MATCH_TYPE_LABELS[match.match_type],
         verdict=VERDICT_LABELS[match.verdict],
         similarity_percent=round(match.similarity * 100),
-        submitted_text=text[match.start_char : match.end_char],
+        submitted_text=submitted,
         source_text=match.source_text,
         explanation=match.explanation,
+        number=number,
+        note=match.explanation or passage_note(match, submitted),
+        note_by_ai=match.explanation is not None,
     )
 
 
 def coverage_lines(snapshot: Mapping[str, Any]) -> list[str]:
     """What was compared, what was skipped and whether the AI reviewed the matches."""
-    lines = [f"Institution repository: {snapshot.get('repository_documents', 0)} documents."]
+    lines = [_library_line(snapshot)]
     lines.append(_external_line(snapshot.get("external_result")))
     lines.append(
         _verification_line(snapshot.get("verification"), snapshot.get("verification_result"))
     )
     lines.append(NOT_COVERED)
     return lines
+
+
+def _library_line(snapshot: Mapping[str, Any]) -> str:
+    count = snapshot.get("repository_documents", 0)
+    categories = snapshot.get("library_categories")
+    if not categories:
+        return f"Thesis library: {count} documents (the whole library)."
+    names = ", ".join(c["name"] for c in categories)
+    return (
+        f"Thesis library: {count} documents, only in the categories {names}. "
+        "Copying from theses in other categories cannot appear in this report."
+    )
 
 
 def _external_line(result: Mapping[str, Any] | None) -> str:
@@ -187,8 +237,14 @@ def build_pdf_report(
     analysed_at: datetime | None,
     generated_at: datetime,
     excluded_by_reviewer: int,
+    passage_numbers: Mapping[UUID, int] | None = None,
+    reference: str = "",
 ) -> PdfReport:
+    """`passage_numbers` are the web report's comment numbers (the AI overview uses them)."""
     numbers = number_sources(report.by_source)
+    by_number = passage_numbers or {
+        m.id: n for n, m in enumerate(sorted(report.matches, key=lambda m: m.start_char), 1)
+    }
     return PdfReport(
         title=title,
         filename=filename,
@@ -202,7 +258,7 @@ def build_pdf_report(
             to_pdf_source(numbers[(s.source_type, s.source_ref)], s) for s in report.by_source
         ],
         passages=[
-            to_pdf_passage(m, numbers[(m.source_type, m.source_ref)], text)
+            to_pdf_passage(m, numbers[(m.source_type, m.source_ref)], text, by_number.get(m.id))
             for m in report.matches
             if (m.source_type, m.source_ref) in numbers
         ],
@@ -210,4 +266,28 @@ def build_pdf_report(
         coverage=coverage_lines(snapshot),
         settings=settings_lines(snapshot),
         disclaimer=report.disclaimer,
+        overview=pdf_overview(snapshot, report.similarity_percent),
+        types=[
+            PdfTypeShare(t.value, MATCH_TYPE_LABELS[t], report.by_type.get(t, 0.0))
+            for t in TYPE_ORDER
+        ],
+        reference=reference,
     )
+
+
+def pdf_overview(snapshot: Mapping[str, Any], similarity_percent: float) -> PdfOverview | None:
+    """The AI overview, when the analysis has one."""
+    summary = snapshot.get("summary") or {}
+    if summary.get("status") != "completed" or not summary.get("overview"):
+        return None
+    note = (
+        f"Written by an AI model ({summary.get('model')}) from the report's figures and flagged "
+        "passages. It points the reviewer to what to check; it does not decide anything."
+    )
+    if abs(summary.get("similarity_percent", similarity_percent) - similarity_percent) >= 0.05:
+        note += (
+            f" It was written when the similarity was {summary['similarity_percent']:.1f}%; "
+            "the reviewer has changed the report since."
+        )
+    points = list(summary.get("points") or [])
+    return PdfOverview(text=summary["overview"], points=points, note=note)

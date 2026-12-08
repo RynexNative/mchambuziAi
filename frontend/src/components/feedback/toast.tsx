@@ -33,8 +33,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             className={cn(
-              "flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-white shadow-lg",
-              toast.tone === "success" ? "bg-ink-950" : "bg-danger-700",
+              "flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium shadow-lg",
+              toast.tone === "success"
+                ? "bg-spine text-white ring-1 ring-white/10"
+                : "bg-danger-700 text-on-inverse",
             )}
           >
             {toast.tone === "success" ? (

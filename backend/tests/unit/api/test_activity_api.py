@@ -61,10 +61,10 @@ def test_failed_logins_are_recorded_for_known_accounts(client, make_user, login)
 
 
 def test_platform_admin_sees_account_events_only(client, make_user, login) -> None:
-    make_user("root@chanzo.example", role=UserRole.PLATFORM_ADMIN, institution=None)
+    make_user("root@mchambuzi.example", role=UserRole.PLATFORM_ADMIN, institution=None)
     make_user("mhadhiri@example.ac.tz")
     upload(client, login("mhadhiri@example.ac.tz"))
-    page = client.get("/activity", headers=login("root@chanzo.example")).json()
+    page = client.get("/activity", headers=login("root@mchambuzi.example")).json()
     assert "document_uploaded" not in actions(page)
     assert "login" in actions(page)
 
@@ -107,8 +107,8 @@ def test_admin_filters_documents_by_person(client, make_user, login) -> None:
 
 
 def test_platform_admin_creates_and_lists_institutions(client, make_user, login) -> None:
-    make_user("root@chanzo.example", role=UserRole.PLATFORM_ADMIN, institution=None)
-    platform = login("root@chanzo.example")
+    make_user("root@mchambuzi.example", role=UserRole.PLATFORM_ADMIN, institution=None)
+    platform = login("root@mchambuzi.example")
     body = {
         "name": "  Chuo Kikuu   cha Mzumbe ",
         "admin_email": "admin@mzumbe.ac.tz",
@@ -131,10 +131,10 @@ def test_platform_admin_creates_and_lists_institutions(client, make_user, login)
 
 
 def test_platform_admin_sees_no_documents(client, make_user, login) -> None:
-    make_user("root@chanzo.example", role=UserRole.PLATFORM_ADMIN, institution=None)
+    make_user("root@mchambuzi.example", role=UserRole.PLATFORM_ADMIN, institution=None)
     make_user("mhadhiri@example.ac.tz")
     upload(client, login("mhadhiri@example.ac.tz"))
-    platform = login("root@chanzo.example")
+    platform = login("root@mchambuzi.example")
     assert client.get("/documents", headers=platform).status_code == 403
     assert client.get("/stats", headers=platform).status_code == 403
 

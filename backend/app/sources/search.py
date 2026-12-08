@@ -27,7 +27,7 @@ from app.sources.crossref import Crossref
 from app.sources.openalex import OpenAlex
 
 logger = logging.getLogger(__name__)
-USER_AGENT = "Chanzo/0.1 (plagiarism detection research prototype)"
+USER_AGENT = "MchambuziAI/0.1 (plagiarism detection research prototype)"
 
 
 def build_sources(settings: Settings, client: httpx.Client | None = None) -> list[Source]:

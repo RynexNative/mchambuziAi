@@ -2,7 +2,7 @@ import { useLanguage } from "../i18n/use-language";
 import { UI_LANGUAGES } from "../i18n/languages";
 import { cn } from "../lib/cn";
 
-/** EN | SW segmented switch. */
+/** EN | SW segmented switch (landing page and login). */
 export function LanguageToggle() {
   const { language, setLanguage, messages } = useLanguage();
   return (
@@ -21,7 +21,9 @@ export function LanguageToggle() {
           className={cn(
             "h-7 min-w-9 rounded-full px-2.5 text-xs font-semibold uppercase transition-colors",
             "focus-visible:outline-2 focus-visible:outline-brand-500",
-            option === language ? "bg-ink-950 text-white" : "text-ink-600 hover:text-ink-950",
+            option === language
+              ? "bg-ink-950 text-white"
+              : "text-ink-600 hover:bg-tint hover:text-brand-600",
           )}
         >
           {option}
