@@ -65,7 +65,7 @@ export const sw: Messages = {
   repository: {
     eyebrow: "Kumbukumbu ya taasisi yako",
     title: "Tasnifu ambazo hazikuwahi kuwa mtandaoni, sasa ni sehemu ya kila ukaguzi.",
-    body: "Tasnifu za zamani za ndani zinaongezwa kwenye hifadhi ya ulinganisho. Ni admin pekee anayeweza kuongeza hati, kwa hatua ya makusudi. Hati iliyopakiwa na mhadhiri haiongezwi yenyewe.",
+    body: "Tasnifu za zamani za ndani zinaongezwa kwenye maktaba yako ya tasnifu. Ni admin pekee anayeweza kuongeza hati, kwa hatua ya makusudi. Hati iliyopakiwa na mhadhiri haiongezwi yenyewe.",
   },
   howItWorks: {
     title: { before: "Kutoka kupakia hadi", accent: "uamuzi", after: "wako." },
@@ -77,7 +77,7 @@ export const sw: Messages = {
       },
       analyse: {
         title: "Chambua",
-        text: "Inalinganishwa na hifadhi yako na OpenAlex, Crossref na CORE.",
+        text: "Inalinganishwa na maktaba yako ya tasnifu na OpenAlex, Crossref na CORE.",
       },
       review: {
         title: "Kagua",
@@ -115,11 +115,11 @@ export const sw: Messages = {
   coverage: {
     compared: {
       title: "Kinacholinganishwa",
-      text: "Hifadhi ya tasnifu za zamani za taasisi yako · OpenAlex · Crossref · CORE (muhtasari na maandishi kamili ya wazi)",
+      text: "Maktaba ya tasnifu za zamani za taasisi yako · OpenAlex · Crossref · CORE (muhtasari na maandishi kamili ya wazi)",
     },
     notYet: {
       title: "Kisicholinganishwa, bado",
-      text: "Maandishi kamili ya majarida ya kulipia · sehemu kubwa ya mtandao · hifadhi za taasisi nyingine, zinazohitaji makubaliano ya kushirikiana data",
+      text: "Maandishi kamili ya majarida ya kulipia · sehemu kubwa ya mtandao · maktaba za tasnifu za taasisi nyingine, zinazohitaji makubaliano ya kushirikiana data",
     },
   },
   demo: {

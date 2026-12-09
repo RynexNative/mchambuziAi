@@ -63,7 +63,7 @@ export const en = {
   repository: {
     eyebrow: "Your institution's memory",
     title: "The theses that were never online, now part of every check.",
-    body: "Past local theses join the comparison repository. Only an admin can add a document to it, with an explicit action. A lecturer's upload is never added on its own.",
+    body: "Past local theses join your thesis library. Only an admin can add a document to it, with an explicit action. A lecturer's upload is never added on its own.",
   },
   howItWorks: {
     title: { before: "From upload to", accent: "your", after: "judgement." },
@@ -75,7 +75,7 @@ export const en = {
       },
       analyse: {
         title: "Analyse",
-        text: "Compared with your repository and OpenAlex, Crossref and CORE.",
+        text: "Compared with your thesis library and OpenAlex, Crossref and CORE.",
       },
       review: {
         title: "Review",
@@ -113,11 +113,11 @@ export const en = {
   coverage: {
     compared: {
       title: "What is compared",
-      text: "Your institution's repository of past theses · OpenAlex · Crossref · CORE (open-access abstracts and full text)",
+      text: "Your institution's thesis library · OpenAlex · Crossref · CORE (open-access abstracts and full text)",
     },
     notYet: {
       title: "What is not, yet",
-      text: "Paywalled journal full text · most of the web · other institutions' repositories, which need data-sharing agreements",
+      text: "Paywalled journal full text · most of the web · other institutions' thesis libraries, which need data-sharing agreements",
     },
   },
   demo: {

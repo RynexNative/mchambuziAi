@@ -11,7 +11,7 @@ import { Table, Td, Th } from "../../components/ui/table";
 import { useResource } from "../../hooks/use-resource";
 import type { AppMessages } from "../../i18n/messages/app-en";
 import { useLanguage } from "../../i18n/use-language";
-import { formatDateTime, formatRelative } from "../../lib/format";
+import { fill, formatDateTime, formatRelative } from "../../lib/format";
 import type { ActivityAction, ActivityEvent } from "../../types/accounts";
 import { isPlatformAdmin } from "../auth/roles";
 import { useMe } from "../auth/use-auth";
@@ -39,6 +39,10 @@ const WORK_ACTIONS: ActivityAction[] = [
   "report_exported",
   "repository_added",
   "repository_removed",
+  "repository_moved",
+  "category_created",
+  "category_updated",
+  "category_deleted",
 ];
 
 /** Short, readable facts from an event's details (titles, emails, what changed). */
@@ -51,6 +55,10 @@ function describe(event: ActivityEvent, text: AppMessages): string {
   // A source is named by its title; the raw reference (an id, DOI or URL) only when untitled.
   const source = d.source_title ?? d.source_ref;
   if (typeof source === "string") parts.push(source);
+  if (typeof d.category === "string")
+    parts.push(fill(text.activity.inCategory, { name: d.category }));
+  if (typeof d.old_name === "string")
+    parts.push(fill(text.activity.renamedFrom, { name: d.old_name }));
   if (typeof d.role === "string" && d.role in text.roles) {
     parts.push(text.roles[d.role as keyof AppMessages["roles"]]);
   }

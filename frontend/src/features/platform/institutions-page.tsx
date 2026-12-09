@@ -86,7 +86,7 @@ export function InstitutionsPage() {
             </thead>
             <tbody>
               {institutions.institutions.map((institution) => (
-                <tr key={institution.id} className="hover:bg-canvas/60">
+                <tr key={institution.id} className="transition-colors hover:bg-tint/50">
                   <Td className="font-medium text-ink-950">{institution.name}</Td>
                   <Td className="text-right tabular-nums">{n(institution.users)}</Td>
                   <Td className="text-right tabular-nums">{n(institution.documents)}</Td>

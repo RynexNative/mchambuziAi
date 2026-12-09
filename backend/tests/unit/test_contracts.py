@@ -32,6 +32,7 @@ SCHEMA_TO_MODEL: list[tuple[type[BaseModel], type[Base]]] = [
 CONTRACT_VALUES: dict[type[StrEnum], set[str]] = {
     enums.Language: {"en", "sw", "mixed"},
     enums.DocumentStatus: {"uploaded", "extracted", "failed"},
+    enums.DocumentPurpose: {"check", "library"},
     enums.SectionKind: {
         "title_page",
         "toc",

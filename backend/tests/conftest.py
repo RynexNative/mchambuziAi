@@ -7,10 +7,10 @@ import pytest
 from app.core.config import Settings
 
 BASE_SETTINGS: dict[str, Any] = {
-    "database_url": "postgresql+psycopg://chanzo:chanzo@localhost:5432/chanzo",
+    "database_url": "postgresql+psycopg://mchambuzi:mchambuzi@localhost:5432/mchambuzi",
     "redis_url": "redis://localhost:6379/0",
     "storage_backend": "local",
-    "storage_path": "/tmp/chanzo-test-uploads",
+    "storage_path": "/tmp/mchambuzi-test-uploads",
     "embedding_model": "test-embedding-model",
     "embedding_device": "cpu",
     "llm_provider": "anthropic",

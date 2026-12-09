@@ -24,6 +24,11 @@
   --color-ink-400: #7a788f; /* secondary text */
   --color-line: #e6e2f2; /* hairlines and borders */
 
+  /* Solid colours that do not simply invert in dark mode. */
+  --color-spine: #15132b; /* the app sidebar */
+  --color-inverse: #15132b; /* dark pills and buttons on light pages */
+  --color-on-inverse: #ffffff;
+
   --color-match-sw: #e2f6ee; /* Kiswahili side of a match preview */
   --color-match-sw-ink: #11684a;
 
@@ -49,6 +54,52 @@ html {
   scroll-behavior: smooth;
 }
 
+/*
+ * Dark mode for the signed-in app (the landing page stays light). Only the palette changes:
+ * every component reads these variables. Night indigo rather than black, so the brand still
+ * reads; the sidebar spine is lighter than the page here, so the tab reads as a cut into the page.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #13121f;
+  --color-surface: #1c1a2d;
+  --color-tint: #27243d;
+  --color-line: #322f4b;
+
+  --color-brand-300: #c4b8fb;
+  --color-brand-500: #9a86f7;
+  --color-brand-600: #6d4ff0;
+  --color-brand-700: #8b74f5;
+  --color-sky-500: #6b9cf0;
+
+  --color-ink-950: #f2f0fa;
+  --color-ink-800: #dcd8ee;
+  --color-ink-600: #b3afca;
+  --color-ink-400: #8b88a6;
+
+  --color-spine: #221f38;
+  --color-inverse: #ece9fb;
+  --color-on-inverse: #15132b;
+
+  --color-match-sw: #12352a;
+  --color-match-sw-ink: #8fdcbc;
+
+  --color-success-50: #123227;
+  --color-success-700: #7fd8b1;
+  --color-warning-50: #362a10;
+  --color-warning-700: #f0c66b;
+  --color-danger-50: #3a1a1d;
+  --color-danger-600: #ef7b7b;
+  --color-danger-700: #f39a9a;
+
+  --color-hl-exact: #4a2228;
+  --color-hl-exact-line: #ef7b7b;
+  --color-hl-paraphrase: #43351a;
+  --color-hl-paraphrase-line: #f0c66b;
+  --color-hl-translation: #173548;
+  --color-hl-translation-line: #7cc0ec;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -60,4 +111,92 @@ body {
   color: var(--color-ink-600);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Sidebar tab: the current page joins the page itself. Two small concave corners, cut from the
+ * page colour, curve the tab into the page edge above and below it.
+ */
+.nav-tab {
+  position: relative;
+}
+.nav-tab[aria-current="page"]::before,
+.nav-tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 1rem;
+  height: 1rem;
+  pointer-events: none;
+}
+.nav-tab[aria-current="page"]::before {
+  top: -1rem;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent 1rem,
+    var(--color-canvas) calc(1rem + 0.5px)
+  );
+}
+.nav-tab[aria-current="page"]::after {
+  bottom: -1rem;
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent 1rem,
+    var(--color-canvas) calc(1rem + 0.5px)
+  );
+}
+
+/*
+ * Page glyph (components/stats/page-glyph.tsx): a highlighter drawn over the similar share of
+ * a report, and a scan line over a page that is being read. One sweep on load; the scan only
+ * runs while an analysis does.
+ */
+@keyframes glyph-mark {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.glyph-mark {
+  transform-origin: left center;
+  animation: glyph-mark 420ms cubic-bezier(0.25, 0.7, 0.25, 1) both;
+}
+@keyframes glyph-scan {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+.glyph-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-brand-500),
+    var(--color-sky-500),
+    transparent
+  );
+  box-shadow: 0 0 8px var(--color-brand-500);
+  animation: glyph-scan 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glyph-mark {
+    animation: none;
+  }
+  .glyph-scan {
+    display: none;
+  }
 }

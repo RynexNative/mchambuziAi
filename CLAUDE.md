@@ -1,13 +1,13 @@
-# CLAUDE.md — Project Chanzo
+# CLAUDE.md — Project Mchambuzi AI
 
 > This file gives Claude Code the full context of the project. Read it fully before doing any work.
-> "Chanzo" is a working name (Swahili for "source"). It may change.
+> The product is called **Mchambuzi AI** (Swahili "mchambuzi" = analyst). Its earlier working name was "Chanzo".
 
 ---
 
 ## 1. What we are building
 
-**Chanzo** is an AI-assisted plagiarism detection tool for academics in Tanzania (and East Africa more broadly).
+**Mchambuzi AI** is an AI-assisted plagiarism detection tool for academics in Tanzania (and East Africa more broadly).
 Lecturers, supervisors and examiners upload a research paper, thesis or dissertation (PDF or DOCX). The system
 finds passages that match other works and returns a **report** that shows:
 
@@ -28,7 +28,8 @@ have. Our advantages are:
 1. **Kiswahili support.** Detection works for Kiswahili text, not only English.
 2. **Cross-lingual detection.** We catch English text translated into Kiswahili (and the reverse) and submitted as
    original work. Most tools handle this poorly.
-3. **Local repository.** We compare submissions with past theses from local universities. A lot of plagiarism here
+3. **Local repository.** We compare submissions with past theses from local universities. (The UI calls it
+   the **Thesis library** / *Maktaba ya tasnifu*; code, API and data keep the name `repository`.) A lot of plagiarism here
    comes from copying earlier students' work, and that work is usually not indexed online.
 4. **Meaning-level detection.** We use AI to catch paraphrasing, not just copy-paste.
 5. **Affordable and self-hostable.** It runs on one VPS and has an option for fully local/offline AI models.
@@ -50,6 +51,8 @@ have. Our advantages are:
 
 1. **The tool assists. It does not judge.** Reports must say clearly that a human decides whether plagiarism took
    place. Do not use words like "guilty" or "cheated" in the UI or in reports.
+   The web report shows the disclaimer. The exported PDF leaves it out (decided by the project owner on
+   2026-12-09); the PDF's AI overview still says that it does not decide anything.
 2. **No definitive AI-generated-text claims.** AI-text detectors are unreliable and are especially unfair to people
    who write in a second language. AI-text detection is **out of scope for MVP**. If it is added later, it must be
    shown only as a weak indicator that needs human review.
@@ -119,6 +122,7 @@ Upload (PDF / DOCX)
 | Cross-lingual (EN ↔ SW) | Multilingual embeddings | **Yes** |
 | Building search queries for external sources | LLM | **Yes** |
 | Verifying matches + explanations | LLM | **Yes** |
+| Overview of the whole report (from its figures and flagged passages only; stored in `config_snapshot.summary`) | LLM | **Yes** |
 | Scoring and report | Arithmetic and templates | No |
 
 ---
@@ -198,7 +202,7 @@ Cache all external responses (Postgres table or Redis) so we do not hit rate lim
 ## 8. Repository structure
 
 ```
-chanzo/
+mchambuziAi/
 ├── CLAUDE.md
 ├── README.md
 ├── docker-compose.yml
@@ -249,7 +253,11 @@ class Document:
     uploaded_by: UUID
     institution_id: UUID | None
     language: Literal["en", "sw", "mixed"] | None
+    purpose: Literal["check", "library"]  # fixed at upload: a check (Documents, dashboards, stats) or
+                                   # a past thesis uploaded straight into the thesis library
     in_repository: bool            # True only if an admin added it to the comparison corpus
+                                   # (removing a "library" document from it deletes the document)
+    category_id: UUID | None       # library category; set exactly while in_repository (ADR 0009)
     status: Literal["uploaded", "extracted", "failed"]
     created_at: datetime
     page_count: int | None         # None for DOCX (no page layout)
@@ -324,8 +332,11 @@ Supporting tables (not part of the API contracts yet; ADR 0008): `institutions` 
 `users` (id, email, full_name, password_hash, role `lecturer`/`admin`/`platform_admin`, institution_id —
 null only for platform admins, is_active, last_login_at, password_changed_at, token_version) and
 `activity_events` (id, actor_id, institution_id, action, target_type, target_id, details, created_at).
+`library_categories` (id, institution_id, name, description, created_at; ADR 0009) groups the thesis library;
+names are unique per institution, and detection still compares against the whole library.
 `sections` also has a surrogate `id` in the database. Their schemas are in `backend/app/schemas/auth.py`,
-`institution.py` and `activity.py`; the TypeScript mirror is `frontend/src/types/accounts.ts`.
+`institution.py`, `activity.py`, `dashboard.py` and `library.py`; the TypeScript mirrors are
+`frontend/src/types/accounts.ts` and `frontend/src/types/library.ts`.
 
 ---
 
@@ -343,6 +354,8 @@ PATCH  /users/{id}                        full_name / role / is_active
 POST   /users/{id}/password               (admin) reset a password; the user's sessions end
 GET    /activity                          audit log ?user_id=&action=&since=&until= (platform admin: account events only)
 GET    /stats                             (admin) usage totals, per person, per month (?months=)
+GET    /dashboard                         (lecturer, admin) my own work: totals, running analyses, recent
+                                          reports with similarity, documents not analysed, per month (?months=)
 
 GET    /platform/institutions             (platform admin) institutions with counts
 POST   /platform/institutions             (platform admin) institution + its first admin
@@ -355,7 +368,8 @@ GET    /documents/{id}/text               extracted text (chunk offsets index th
 GET    /documents/{id}/sections
 GET    /documents/{id}/chunks             paginated (?offset=&limit=)
 
-POST   /documents/{id}/analyses           start analysis -> Analysis (queued)
+POST   /documents/{id}/analyses           start analysis -> Analysis (queued); optional {category_ids}
+                                          narrows the thesis library to those categories (ADR 0010)
 GET    /documents/{id}/analyses           every analysis of the document, newest first
 GET    /analyses/{id}                     status + progress
 GET    /analyses/{id}/matches             paginated matches in document order (?offset=&limit=)
@@ -364,10 +378,16 @@ GET    /analyses/{id}/report.pdf          PDF export
 PATCH  /analyses/{id}/matches/{match_id}  exclude / include a match
 POST   /analyses/{id}/exclude-source      exclude every match from one source, then recompute score
 
-POST   /repository/documents              (admin) upload a document straight into the comparison corpus
-POST   /repository/documents/{id}         (admin) add an already uploaded document to the corpus
-GET    /repository/documents              (admin)
-DELETE /repository/documents/{id}         (admin) remove from the corpus (the document itself stays)
+GET    /repository/categories             (lecturer, admin) library categories with document counts
+POST   /repository/categories             (admin) create; 409 if the name is taken
+PATCH  /repository/categories/{id}        (admin) rename / change description
+DELETE /repository/categories/{id}        (admin) 409 while it still has documents
+POST   /repository/documents              (admin) upload straight into the library (form field category_id;
+                                          409 "Create a library category first." when there are none)
+POST   /repository/documents/{id}         (admin) add an uploaded check to the library {category_id}
+PATCH  /repository/documents/{id}         (admin) move to another category {category_id}
+GET    /repository/documents              (admin) ?category_id=
+DELETE /repository/documents/{id}         (admin) remove from the library: a check stays, a library upload is deleted
 ```
 
 ---
@@ -375,8 +395,8 @@ DELETE /repository/documents/{id}         (admin) remove from the corpus (the do
 ## 11. Configuration (.env)
 
 ```
-POSTGRES_USER=chanzo / POSTGRES_PASSWORD=chanzo / POSTGRES_DB=chanzo
-DATABASE_URL=postgresql+psycopg://chanzo:chanzo@db:5432/chanzo
+POSTGRES_USER=mchambuzi / POSTGRES_PASSWORD=mchambuzi / POSTGRES_DB=mchambuzi
+DATABASE_URL=postgresql+psycopg://mchambuzi:mchambuzi@db:5432/mchambuzi
 REDIS_URL=redis://redis:6379/0
 STORAGE_BACKEND=local
 STORAGE_PATH=/data/uploads

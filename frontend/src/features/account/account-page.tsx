@@ -12,6 +12,7 @@ import { useMessages } from "../../i18n/use-language";
 import { fill } from "../../lib/format";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../../lib/password";
 import { useAuth, useMe } from "../auth/use-auth";
+import { PreferencesCard } from "./preferences-card";
 
 /** Your details, and changing your own password (other sessions are logged out). */
 export function AccountPage() {
@@ -58,19 +59,22 @@ export function AccountPage() {
     <>
       <PageHeader title={text.title} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title={text.details} />
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 px-5 py-4 text-sm">
-            <dt className="text-ink-400">{messages.users.fullName}</dt>
-            <dd className="text-ink-950">{me.full_name || "—"}</dd>
-            <dt className="text-ink-400">{messages.users.email}</dt>
-            <dd className="break-all text-ink-950">{me.email}</dd>
-            <dt className="text-ink-400">{text.role}</dt>
-            <dd className="text-ink-950">{messages.roles[me.role]}</dd>
-            <dt className="text-ink-400">{text.institution}</dt>
-            <dd className="text-ink-950">{me.institution_name ?? "—"}</dd>
-          </dl>
-        </Card>
+        <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader title={text.details} />
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 px-5 py-4 text-sm">
+              <dt className="text-ink-400">{messages.users.fullName}</dt>
+              <dd className="text-ink-950">{me.full_name || "—"}</dd>
+              <dt className="text-ink-400">{messages.users.email}</dt>
+              <dd className="break-all text-ink-950">{me.email}</dd>
+              <dt className="text-ink-400">{text.role}</dt>
+              <dd className="text-ink-950">{messages.roles[me.role]}</dd>
+              <dt className="text-ink-400">{text.institution}</dt>
+              <dd className="text-ink-950">{me.institution_name ?? "—"}</dd>
+            </dl>
+          </Card>
+          <PreferencesCard />
+        </div>
         <Card>
           <CardHeader title={text.changePassword} />
           <form onSubmit={submit} className="flex flex-col gap-4 px-5 py-4" noValidate>

@@ -52,7 +52,7 @@ export function SourceList({
             key={source.key}
             className={cn("flex items-start gap-3 px-5 py-3", focused === source.key && "bg-tint")}
           >
-            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-ink-950 text-xs font-bold text-white">
+            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-inverse text-xs font-bold text-on-inverse">
               {source.number}
             </span>
             <div className="min-w-0 flex-1">

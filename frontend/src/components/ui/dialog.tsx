@@ -40,7 +40,7 @@ export function Dialog({
         event.preventDefault();
         onClose();
       }}
-      className={`m-auto w-[calc(100%-2rem)] ${wide ? "max-w-2xl" : "max-w-md"} rounded-2xl bg-surface p-0 text-ink-600 shadow-2xl backdrop:bg-ink-950/40`}
+      className={`m-auto w-[calc(100%-2rem)] ${wide ? "max-w-2xl" : "max-w-md"} rounded-2xl bg-surface p-0 text-ink-600 shadow-2xl backdrop:bg-spine/50`}
     >
       <div className="flex items-start justify-between gap-4 px-6 pt-5">
         <div>

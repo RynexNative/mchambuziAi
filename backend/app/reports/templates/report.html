@@ -2,63 +2,98 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Similarity report: {{ report.title }}</title>
+  <title>{{ report.title }}</title>
   <link rel="stylesheet" href="report.css">
 </head>
 <body>
-  <div class="disclaimer-footer">{{ report.disclaimer }}</div>
+  <div class="running-header">
+    <span class="brand"><img class="mark small" src="mark.svg" alt="">Mchambuzi <b>AI</b></span>
+    <span class="running-title">{{ report.title }}</span>
+  </div>
 
-  <header>
-    <p class="eyebrow">Similarity report</p>
+  <header class="cover">
+    <div class="cover-top">
+      <span class="brand"><img class="mark" src="mark.svg" alt="">Mchambuzi <b>AI</b></span>
+    </div>
     <h1>{{ report.title }}</h1>
-    <p class="meta">
-      {{ report.filename }} · analysed {{ report.analysed_at }} · exported {{ report.generated_at }}
-    </p>
-    <p class="disclaimer">{{ report.disclaimer }}</p>
+    <table class="facts">
+      <tr>
+        <th>File</th><th>Analysed</th><th>Exported</th>{% if report.reference %}<th>Reference</th>{% endif %}
+      </tr>
+      <tr>
+        <td>{{ report.filename }}</td>
+        <td>{{ report.analysed_at }}</td>
+        <td>{{ report.generated_at }}</td>
+        {% if report.reference %}<td>{{ report.reference }}</td>{% endif %}
+      </tr>
+    </table>
   </header>
 
-  <section class="summary">
+  <section class="score-panel">
     <div class="score">
-      <span class="score-value">{{ "%.1f"|format(report.similarity_percent) }}%</span>
-      <span class="score-label">similarity</span>
+      <div class="score-value">{{ "%.1f"|format(report.similarity_percent) }}<span class="pct">%</span></div>
+      <div class="score-label">similarity</div>
     </div>
     <div class="score-detail">
-      <p>
-        {{ "{:,}".format(report.matched_words) }} of {{ "{:,}".format(report.total_words) }} counted
+      {% if report.types %}
+      <table class="by-type">
+        {% for share in report.types %}
+        <tr class="{{ share.key }}">
+          <td><span class="swatch"></span>{{ share.label }}</td>
+          <td class="num type-value">{{ "%.1f"|format(share.percent) }}%</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+      <p class="words">
+        <b>{{ "{:,}".format(report.matched_words) }}</b> of {{ "{:,}".format(report.total_words) }} counted
         words are in passages that match a source. References, the title page and properly quoted,
         cited passages are not counted.
       </p>
       {% if report.excluded_by_reviewer %}
-      <p class="adjusted">
-        Adjusted by the reviewer: {{ report.excluded_by_reviewer }} match(es) excluded.
-      </p>
+      <p class="adjusted">Adjusted by the reviewer: {{ report.excluded_by_reviewer }} match(es) excluded.</p>
       {% endif %}
-      <table class="by-type">
-        {% for label, percent in report.by_type %}
-        <tr><td>{{ label }}</td><td class="num">{{ "%.1f"|format(percent) }}%</td></tr>
-        {% endfor %}
-      </table>
     </div>
   </section>
 
+  {% if report.overview %}
+  <section class="overview">
+    <div class="note-head">
+      <span class="badge">AI</span>
+      <div>
+        <h2>AI overview of the whole document</h2>
+        <p class="byline">Mchambuzi AI</p>
+      </div>
+    </div>
+    <p class="overview-text">{{ report.overview.text }}</p>
+    {% if report.overview.points %}
+    <ul class="points">{% for point in report.overview.points %}<li>{{ point }}</li>{% endfor %}</ul>
+    {% endif %}
+    <p class="overview-note">{{ report.overview.note }}</p>
+  </section>
+  {% endif %}
+
   <section>
-    <h2>Sources</h2>
+    <h2 class="section-title">Sources</h2>
     {% if report.sources %}
     <table class="sources">
       <thead>
-        <tr><th>#</th><th>Source</th><th>Type</th><th class="num">Words</th><th class="num">Share</th></tr>
+        <tr><th class="ref-col">#</th><th>Source</th><th>Type</th><th class="num">Words</th><th class="share-col">Share</th></tr>
       </thead>
       <tbody>
         {% for source in report.sources %}
         <tr>
-          <td class="ref">[{{ source.number }}]</td>
+          <td class="ref-col"><span class="source-no">{{ source.number }}</span></td>
           <td>
-            {{ source.label }}
+            <span class="source-name">{{ source.label }}</span>
             {% if source.link %}<br><a href="{{ source.link }}">{{ source.link }}</a>{% endif %}
           </td>
-          <td>{{ source.kind }}</td>
+          <td class="muted">{{ source.kind }}</td>
           <td class="num">{{ "{:,}".format(source.matched_words) }}</td>
-          <td class="num">{{ "%.1f"|format(source.percent) }}%</td>
+          <td class="share-col">
+            <span class="share-bar"><span style="width: {{ '%.2f'|format([source.percent, 100]|min) }}%"></span></span>
+            <span class="share-value">{{ "%.1f"|format(source.percent) }}%</span>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -70,37 +105,44 @@
 
   {% if report.passages %}
   <section>
-    <h2>Matched passages</h2>
+    <h2 class="section-title">Matched passages</h2>
     {% for passage in report.passages %}
     <article class="passage">
-      <p class="passage-meta">
-        <span class="ref">[{{ passage.source_number }}]</span>
-        {{ passage.match_type }} · similarity {{ passage.similarity_percent }}% · {{ passage.verdict }}
-      </p>
-      <div class="pair">
-        <div class="side submitted">
-          <p class="side-label">Submitted document</p>
-          <p>{{ passage.submitted_text }}</p>
-        </div>
-        <div class="side source">
-          <p class="side-label">Source [{{ passage.source_number }}]</p>
-          <p>{{ passage.source_text }}</p>
-        </div>
+      <div class="passage-head">
+        {% if passage.number %}<span class="passage-no">{{ passage.number }}</span>{% endif %}
+        <span class="type-label">{{ passage.match_type }}</span>
+        <span class="similarity">similarity {{ passage.similarity_percent }}%</span>
+        <span class="verdict">{{ passage.verdict }}</span>
       </div>
-      {% if passage.explanation %}
-      <p class="explanation"><strong>AI explanation (review it yourself):</strong> {{ passage.explanation }}</p>
-      {% endif %}
+      <table class="pair">
+        <tr>
+          <th>Submitted document</th>
+          <th>Source <span class="source-no small">{{ passage.source_number }}</span></th>
+        </tr>
+        <tr>
+          <td class="submitted">{{ passage.submitted_text }}</td>
+          <td class="source">{{ passage.source_text }}</td>
+        </tr>
+      </table>
+      <div class="comment{% if passage.note_by_ai %} by-ai{% endif %}">
+        {% if passage.note_by_ai %}
+        <p class="comment-author">Mchambuzi AI <span class="muted">(AI explanation; review it yourself)</span></p>
+        {% else %}
+        <p class="comment-author">Automatic check</p>
+        {% endif %}
+        <p>{{ passage.note }}</p>
+      </div>
     </article>
     {% endfor %}
   </section>
   {% endif %}
 
   <section class="coverage">
-    <h2>What was checked</h2>
+    <h2 class="section-title">What was checked</h2>
     <ul>
       {% for line in report.coverage %}<li>{{ line }}</li>{% endfor %}
     </ul>
-    <h3>Settings</h3>
+    <h3>Models and settings</h3>
     <ul class="settings">
       {% for line in report.settings %}<li>{{ line }}</li>{% endfor %}
     </ul>

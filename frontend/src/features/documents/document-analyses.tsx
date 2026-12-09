@@ -45,7 +45,7 @@ export function DocumentAnalyses({ documentId, version }: { documentId: string; 
       </thead>
       <tbody>
         {analyses.data.map((analysis) => (
-          <tr key={analysis.id} className="hover:bg-canvas/60">
+          <tr key={analysis.id} className="transition-colors hover:bg-tint/50">
             <Td className="whitespace-nowrap text-ink-800">
               {formatDateTime(analysis.created_at, language)}
             </Td>

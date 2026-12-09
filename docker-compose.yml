@@ -1,8 +1,8 @@
-# Chanzo local stack. Usage: cp .env.example .env && docker compose up --build
-name: chanzo
+# Mchambuzi AI local stack. Usage: cp .env.example .env && docker compose up --build
+name: mchambuzi
 
 x-backend: &backend
-  image: chanzo-backend:dev # built once, shared by migrate / api / worker
+  image: mchambuzi-backend:dev # built once, shared by migrate / api / worker
   build: ./backend
   env_file: .env
   extra_hosts:
@@ -105,7 +105,7 @@ services:
     restart: "no"
 
   frontend:
-    image: chanzo-frontend:dev
+    image: mchambuzi-frontend:dev
     build:
       context: ./frontend
       args:

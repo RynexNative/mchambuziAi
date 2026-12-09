@@ -1,7 +1,7 @@
 [project]
-name = "chanzo-eval"
+name = "mchambuzi-eval"
 version = "0.1.0"
-description = "Chanzo evaluation scripts: embedding benchmark and (later) the detection eval set."
+description = "Mchambuzi AI evaluation scripts: embedding benchmark and (later) the detection eval set."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "numpy>=2.1", # similarity matrices and metrics

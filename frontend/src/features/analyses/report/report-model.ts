@@ -91,3 +91,55 @@ export function strongestType(matches: Match[]): MatchType | null {
 export function excludedCount(matches: Match[]): number {
   return matches.filter((m) => m.excluded_by_user).length;
 }
+
+/**
+ * Comment numbers, as in the AI overview (backend/app/llm/summary.py): every match the AI did
+ * not set aside, in document order. A match the reviewer excludes keeps its number.
+ */
+export function commentNumbers(matches: Match[]): Map<string, number> {
+  const numbered = matches
+    .filter((m) => !setAsideByAi(m))
+    .sort(
+      (a, b) =>
+        a.start_char - b.start_char ||
+        a.end_char - b.end_char ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+  return new Map(numbered.map((m, index) => [m.id, index + 1]));
+}
+
+export function wordCount(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Vertical positions for margin comments, Word style: each comment sits level with its passage
+ * unless that would overlap the one above. The selected comment keeps its place and the others
+ * move around it.
+ */
+export function placeComments(
+  anchors: number[],
+  heights: number[],
+  selected: number,
+  gap: number,
+): number[] {
+  const tops = [...anchors];
+  const pin = selected >= 0 ? selected : 0;
+  for (let i = pin + 1; i < tops.length; i++) {
+    tops[i] = Math.max(anchors[i], tops[i - 1] + heights[i - 1] + gap);
+  }
+  for (let i = pin - 1; i >= 0; i--) {
+    tops[i] = Math.min(anchors[i], tops[i + 1] - heights[i] - gap);
+  }
+  // Pushed above the page: move everything down again, in order.
+  for (let i = 0; i < tops.length; i++) {
+    const floor = i === 0 ? 0 : tops[i - 1] + heights[i - 1] + gap;
+    tops[i] = Math.max(tops[i], floor);
+  }
+  return tops;
+}
+
+/** Scroll the page to a passage's highlight. */
+export function scrollToPassage(id: string) {
+  document.getElementById(`hl-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+}

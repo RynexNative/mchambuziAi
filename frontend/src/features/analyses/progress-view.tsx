@@ -13,6 +13,13 @@ import { routes } from "../../lib/routes";
 import type { Analysis } from "../../types/contracts";
 import { isStage, STAGES, stageLabel } from "./analysis-stages";
 
+/** Library category ids an analysis was narrowed to; undefined for the whole library. */
+function scopedCategoryIds(snapshot: Analysis["config_snapshot"]): string[] | undefined {
+  const value: unknown = snapshot.library_categories;
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  return value.map((c: { id?: unknown }) => String(c.id));
+}
+
 /** Stepper for a queued or running analysis, or the failure message with Try again. */
 export function ProgressView({ analysis }: { analysis: Analysis }) {
   const messages = useMessages().app;
@@ -26,7 +33,11 @@ export function ProgressView({ analysis }: { analysis: Analysis }) {
     const retry = async () => {
       setRetrying(true);
       try {
-        const next = await documentsApi.startAnalysis(analysis.document_id);
+        // Try again with the same comparison scope as the failed analysis.
+        const next = await documentsApi.startAnalysis(
+          analysis.document_id,
+          scopedCategoryIds(analysis.config_snapshot),
+        );
         navigate(routes.analysis(next.id));
       } catch (caught) {
         toast(errorText(caught, messages.states), "error");

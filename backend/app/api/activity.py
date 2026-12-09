@@ -1,4 +1,4 @@
-"""Audit log and usage statistics.
+"""Audit log, usage statistics and each person's own dashboard.
 
 Institution admins see everything that happened in their institution. Platform admins see only
 account events (logins, users, institutions), never what was done with documents.
@@ -13,12 +13,14 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import ColumnElement, func, select, true
 
+from app.activity.dashboard import personal_dashboard
 from app.activity.stats import institution_stats
-from app.api.deps import AdminUser, ManagerUser, SessionDep
+from app.api.deps import AdminUser, ManagerUser, MemberUser, SessionDep
 from app.domain.enums import ACCOUNT_ACTIONS, ActivityAction, UserRole
 from app.models.activity import ActivityEvent
 from app.models.user import User
 from app.schemas.activity import ActivityPage, ActivityRead, InstitutionStats
+from app.schemas.dashboard import Dashboard
 
 router = APIRouter(tags=["activity"])
 
@@ -93,3 +95,14 @@ def get_stats(
     """Usage of the admin's institution: totals, each person's work, and the last months."""
     assert admin.institution_id is not None  # admins always belong to an institution
     return institution_stats(session, admin.institution_id, datetime.now(UTC), months)
+
+
+@router.get("/dashboard")
+def get_dashboard(
+    session: SessionDep,
+    user: MemberUser,
+    months: Annotated[int, Query(ge=1, le=MAX_STATS_MONTHS)] = 6,
+) -> Dashboard:
+    """The signed-in person's own work: counts, analyses in progress, recent reports with their
+    similarity, documents not analysed yet, and uploads/analyses per month."""
+    return personal_dashboard(session, user.id, datetime.now(UTC), months)

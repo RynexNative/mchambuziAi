@@ -7,7 +7,8 @@ from sqlalchemy import func, select
 from app.models.embedding import SentenceEmbedding
 from app.workers.analysis import run_analysis
 from tests.unit.api.corpus import OWN_TEXT, ingest, thesis
-from tests.unit.fakes import FakeEmbedder, FakeLLM
+from tests.unit.api.library import category_id
+from tests.unit.fakes import PROMPT_MARKERS, FakeEmbedder, FakeLLM
 
 ADMIN = "admin@example.ac.tz"
 LECTURER = "mhadhiri@example.ac.tz"
@@ -32,10 +33,12 @@ SAME_MEANING = [
 def setup(client, make_user, login, db, settings, fake, suspect_paragraphs):
     make_user(ADMIN, role="admin")
     make_user(LECTURER)
+    admin = login(ADMIN)
     source = client.post(
         "/repository/documents",
-        files={"file": ("chanzo.docx", thesis([" ".join(SOURCE_EN)]))},
-        headers=login(ADMIN),
+        files={"file": ("tasnifu.docx", thesis([" ".join(SOURCE_EN)]))},
+        data={"category_id": category_id(client, admin)},
+        headers=admin,
     ).json()
     ingest(db, settings, source["id"], fake)
     headers = login(LECTURER)
@@ -113,7 +116,11 @@ def test_repository_membership_drives_the_semantic_index(
             return session.scalar(select(func.count()).select_from(SentenceEmbedding)) or 0
 
     assert rows() == 0  # plain uploads are never embedded into the index
-    client.post(f"/repository/documents/{document['id']}", headers=admin)
+    client.post(
+        f"/repository/documents/{document['id']}",
+        json={"category_id": category_id(client, admin)},
+        headers=admin,
+    )
     assert queued_embeddings == [uuid.UUID(document["id"])]
     ingest(db, api_settings, document["id"])  # re-ingesting embeds a repository document
     assert rows() == len(SOURCE_EN)
@@ -152,7 +159,7 @@ def test_semantic_passages_get_llm_verdicts(client, make_user, login, db, api_se
     assert match["verdict"] == "plagiarism"
     assert match["confidence"] == 0.86
     assert match["explanation"] == VERDICT["explanation"]
-    [(_, sent)] = llm.calls  # one merged passage, one call
+    [(_, sent)] = llm.calls_for("verify")  # one merged passage, one call
     assert TRANSLATED_SW[0] in sent
     assert SOURCE_EN[0] in sent
     assert "Data were collected" not in sent  # nothing outside the two passages
@@ -208,5 +215,54 @@ def test_invalid_output_leaves_the_match_unverified(
     llm = llm_for(api_settings, respond=lambda _s, _u: "I think it is plagiarism.")
     analysis, [match] = run_with(client, make_user, login, db, api_settings, llm, [PARAPHRASED_EN])
     assert match["verdict"] == "unverified"
-    assert len(llm.calls) == 2  # one retry
+    assert len(llm.calls_for("verify")) == 2  # one retry
     assert analysis["config_snapshot"]["verification_result"]["status"] == "partial"
+
+
+OVERVIEW = {
+    "overview": "Most of the similarity comes from one source, as a translation.",
+    "points": ["Compare passage 1 with the English source.", "  "],
+}
+
+
+def test_the_report_gets_an_overview_without_the_whole_document(
+    client, make_user, login, db, api_settings
+) -> None:
+    def respond(system: str, _user: str) -> dict:
+        return OVERVIEW if PROMPT_MARKERS["summary"] in system else VERDICT
+
+    llm = llm_for(api_settings, respond=respond)
+    analysis, [_match] = run_with(
+        client, make_user, login, db, api_settings, llm, [" ".join(TRANSLATED_SW), OWN_TEXT[0]]
+    )
+    summary = analysis["config_snapshot"]["summary"]
+    assert summary["status"] == "completed"
+    assert summary["overview"] == OVERVIEW["overview"]
+    assert summary["points"] == ["Compare passage 1 with the English source."]  # blanks dropped
+    assert summary["prompt_version"] == "summary_v1"
+    assert summary["model"] == api_settings.llm_model
+    assert summary["similarity_percent"] > 0
+    [(_, sent)] = llm.calls_for("summary")
+    assert VERDICT["explanation"] in sent  # the passage's own explanation
+    assert "1. translation" in sent  # numbered like the viewer's comments
+    assert OWN_TEXT[0] not in sent  # nothing outside the flagged passages
+
+
+def test_no_llm_means_no_overview(client, make_user, login, db, api_settings) -> None:
+    llm = llm_for(api_settings, fail=True)
+    analysis, _ = run_with(
+        client, make_user, login, db, api_settings, llm, [" ".join(TRANSLATED_SW)]
+    )
+    summary = analysis["config_snapshot"]["summary"]
+    assert summary["status"] == "unavailable"
+    assert summary["overview"] is None
+
+
+def test_a_clean_document_needs_no_overview(client, make_user, login, db, api_settings) -> None:
+    llm = llm_for(api_settings, respond=lambda _s, _u: OVERVIEW)
+    analysis, found = run_with(
+        client, make_user, login, db, api_settings, llm, ["Mvua ilinyesha sana mwaka jana."]
+    )
+    assert found == []
+    assert analysis["config_snapshot"]["summary"]["status"] == "not_needed"
+    assert llm.calls_for("summary") == []

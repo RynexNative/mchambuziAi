@@ -10,10 +10,15 @@ from datetime import UTC, datetime
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
+from app.domain.enums import DocumentPurpose
 from app.models.analysis import Analysis
 from app.models.document import Document
 from app.models.user import User
 from app.schemas.activity import InstitutionStats, MonthUsage, UsageTotals, UserUsage
+
+# Checks only: a past thesis uploaded straight into the thesis library is not work checked.
+# A check an admin later adds to the library still counts.
+IS_CHECK = Document.purpose == DocumentPurpose.CHECK
 
 
 def month_key(moment: datetime) -> str:
@@ -60,7 +65,7 @@ def totals(session: Session, institution_id: uuid.UUID) -> UsageTotals:
     return UsageTotals(
         users=user_rows[0],
         active_users=user_rows[1],
-        documents=_count_documents(session, in_institution, Document.in_repository.is_(False)),
+        documents=_count_documents(session, in_institution, IS_CHECK),
         analyses=analyses or 0,
         repository_documents=_count_documents(
             session, in_institution, Document.in_repository.is_(True)
@@ -72,7 +77,7 @@ def per_user(session: Session, institution_id: uuid.UUID) -> list[UserUsage]:
     """Everyone in the institution with their document and analysis counts, busiest first."""
     documents = (
         select(Document.uploaded_by, func.count().label("n"))
-        .where(Document.in_repository.is_(False))
+        .where(IS_CHECK)
         .group_by(Document.uploaded_by)
         .subquery()
     )
@@ -112,9 +117,7 @@ def per_month(
     since = month_start(keys[0])
     in_institution = Document.institution_id == institution_id
     uploads = session.scalars(
-        select(Document.created_at).where(
-            in_institution, Document.in_repository.is_(False), Document.created_at >= since
-        )
+        select(Document.created_at).where(in_institution, IS_CHECK, Document.created_at >= since)
     )
     runs = session.scalars(
         select(Analysis.created_at)

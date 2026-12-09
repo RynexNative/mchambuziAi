@@ -28,7 +28,8 @@ from app.ingestion.language import detect_text
 from app.ingestion.types import Span
 from app.sources.base import SourceRecord
 
-NAMESPACE = uuid.UUID("6f1c2a0e-6c55-4b8e-9d0e-0b6c8a1d2e3f")  # Chanzo external works
+# Namespace for ids of external works. Fixed: changing it changes every stored id.
+NAMESPACE = uuid.UUID("6f1c2a0e-6c55-4b8e-9d0e-0b6c8a1d2e3f")
 
 
 def record_id(record: SourceRecord) -> uuid.UUID:

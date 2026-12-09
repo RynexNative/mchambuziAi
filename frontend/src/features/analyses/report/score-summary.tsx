@@ -10,7 +10,7 @@ import { useLanguage } from "../../../i18n/use-language";
 import { cn } from "../../../lib/cn";
 import { fill, formatNumber, formatPercent } from "../../../lib/format";
 import type { Match, MatchType, Report } from "../../../types/contracts";
-import { SWATCH } from "./match-styles";
+import { SCORE_TONE, SWATCH, TYPE_FILL, TYPE_TEXT } from "./match-styles";
 import { excludedCount } from "./report-model";
 
 const TYPES: MatchType[] = ["exact", "paraphrase", "translation"];
@@ -71,9 +71,9 @@ export function ScoreSummary({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-ink-400">{text.similarity}</p>
-          <p className="font-display text-6xl leading-none text-ink-950">
+          <p className={cn("font-display text-6xl leading-none", SCORE_TONE)}>
             {formatPercent(report.similarity_percent, language)}
-            <span className="text-3xl text-brand-500">%</span>
+            <span className="text-3xl">%</span>
           </p>
           <p className="mt-3 text-sm text-ink-600">
             {fill(text.wordsMatched, { count: formatNumber(report.matched_words, language) })}
@@ -113,11 +113,11 @@ export function ScoreSummary({
                 </span>
                 <span className="h-2 overflow-hidden rounded-full bg-tint">
                   <span
-                    className="block h-full rounded-full bg-brand-500"
+                    className={cn("block h-full rounded-full", TYPE_FILL[type])}
                     style={{ width: `${Math.min(100, value)}%` }}
                   />
                 </span>
-                <span className="text-right text-ink-600 tabular-nums">
+                <span className={cn("text-right font-semibold tabular-nums", TYPE_TEXT[type])}>
                   {formatPercent(value, language)}%
                 </span>
               </li>

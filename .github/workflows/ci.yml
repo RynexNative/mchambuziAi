@@ -19,12 +19,12 @@ jobs:
       db:
         image: pgvector/pgvector:pg16
         env:
-          POSTGRES_USER: chanzo
-          POSTGRES_PASSWORD: chanzo
-          POSTGRES_DB: chanzo
+          POSTGRES_USER: mchambuzi
+          POSTGRES_PASSWORD: mchambuzi
+          POSTGRES_DB: mchambuzi
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U chanzo" --health-interval 5s
+          --health-cmd "pg_isready -U mchambuzi" --health-interval 5s
           --health-timeout 3s --health-retries 10
       redis:
         image: redis:7-alpine
@@ -33,10 +33,10 @@ jobs:
           --health-cmd "redis-cli ping" --health-interval 5s
           --health-timeout 3s --health-retries 10
     env:
-      DATABASE_URL: postgresql+psycopg://chanzo:chanzo@localhost:5432/chanzo
+      DATABASE_URL: postgresql+psycopg://mchambuzi:mchambuzi@localhost:5432/mchambuzi
       REDIS_URL: redis://localhost:6379/0
       STORAGE_BACKEND: local
-      STORAGE_PATH: /tmp/chanzo-uploads
+      STORAGE_PATH: /tmp/mchambuzi-uploads
       EMBEDDING_MODEL: ci-embedding
       EMBEDDING_DEVICE: cpu
       LLM_PROVIDER: anthropic

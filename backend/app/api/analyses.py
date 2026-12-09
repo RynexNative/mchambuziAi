@@ -14,6 +14,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
 
 from app.activity.record import record_activity
 from app.api.deps import MemberUser, SessionDep, SettingsDep
@@ -22,10 +23,11 @@ from app.domain.enums import ActivityAction, AnalysisStatus
 from app.models.analysis import Analysis
 from app.models.chunk import Chunk
 from app.models.document import Document
+from app.models.library_category import LibraryCategory
 from app.models.match import Match
 from app.reports.builder import build_report
 from app.reports.export import export_pdf
-from app.schemas.analysis import AnalysisRead
+from app.schemas.analysis import AnalysisRead, AnalysisStart
 from app.schemas.match import MatchRead
 from app.schemas.page import MatchPage
 from app.schemas.report import Report
@@ -74,13 +76,15 @@ def start_analysis(
     user: MemberUser,
     document: VisibleDocument,
     enqueue: AnalysisEnqueueDep,
+    body: AnalysisStart | None = None,
 ) -> AnalysisRead:
     require_extracted(document)
+    categories = _library_categories(session, document, body.category_ids if body else None)
     analysis = Analysis(
         document_id=document.id,
         status=AnalysisStatus.QUEUED,
         progress=0,
-        config_snapshot=config_snapshot(settings),
+        config_snapshot={**config_snapshot(settings), "library_categories": categories},
     )
     session.add(analysis)
     session.flush()
@@ -91,7 +95,11 @@ def start_analysis(
         target_type="analysis",
         target_id=analysis.id,
         institution_id=document.institution_id,
-        details={"document_id": str(document.id), "title": document.title},
+        details={
+            "document_id": str(document.id),
+            "title": document.title,
+            **({"categories": [c["name"] for c in categories]} if categories else {}),
+        },
     )
     session.commit()
     session.refresh(analysis)
@@ -103,6 +111,26 @@ def start_analysis(
         analysis.error = "The analysis could not be queued. Try again later."
         session.commit()
     return AnalysisRead.model_validate(analysis)
+
+
+def _library_categories(
+    session: Session, document: Document, category_ids: list[uuid.UUID] | None
+) -> list[dict[str, str]] | None:
+    """The categories an analysis is narrowed to, by name as they are now (kept in the snapshot,
+    so a later rename does not change what the report says was compared). None: whole library."""
+    if not category_ids:
+        return None
+    wanted = set(category_ids)
+    found = session.scalars(
+        select(LibraryCategory).where(
+            LibraryCategory.id.in_(wanted),
+            LibraryCategory.institution_id == document.institution_id,
+        )
+    ).all()
+    if len(found) != len(wanted):  # unknown, or another institution's: 404 so ids do not leak
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Category not found")
+    ordered = sorted(found, key=lambda c: (c.name.lower(), str(c.id)))
+    return [{"id": str(c.id), "name": c.name} for c in ordered]
 
 
 @router.get("/documents/{document_id}/analyses")

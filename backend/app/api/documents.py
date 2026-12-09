@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.activity.record import record_activity
 from app.api.deps import MemberUser, SessionDep, SettingsDep
 from app.core.config import Settings
-from app.domain.enums import ActivityAction, DocumentStatus, MimeType, UserRole
+from app.domain.enums import ActivityAction, DocumentPurpose, DocumentStatus, MimeType, UserRole
 from app.models.chunk import Chunk
 from app.models.document import Document
 from app.models.section import Section
@@ -147,6 +147,7 @@ def store_upload(
     title: str | None,
     *,
     in_repository: bool,
+    category_id: uuid.UUID | None = None,
 ) -> Document:
     """Validate and save an upload, then queue its ingestion. Shared with the repository API."""
     data = read_limited(file, settings.max_upload_mb * 1024 * 1024)
@@ -169,6 +170,8 @@ def store_upload(
         uploaded_by=user.id,
         institution_id=user.institution_id,
         in_repository=in_repository,  # privacy rule: True only through the admin repository API
+        purpose=DocumentPurpose.LIBRARY if in_repository else DocumentPurpose.CHECK,
+        category_id=category_id,  # required in the library, absent outside it
         status=DocumentStatus.UPLOADED,
         storage_key=key,
     )
@@ -223,11 +226,13 @@ def list_documents(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[DocumentRead]:
-    """Newest first. Admins can narrow the list to one person's uploads with `uploaded_by`."""
+    """Checks, newest first (thesis-library uploads are listed under /repository/documents).
+    Admins can narrow the list to one person's uploads with `uploaded_by`."""
     documents = session.scalars(
         select(Document)
         .where(
             visible_documents(user),
+            Document.purpose == DocumentPurpose.CHECK,
             Document.uploaded_by == uploaded_by if uploaded_by else true(),
         )
         .order_by(Document.created_at.desc(), Document.id)
